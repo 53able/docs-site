@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini DemoLab — Gemini チームの deep-research と gemini-frontend-design スキル</title>
+  <meta name="description" content="google-gemini/demolab の解説。Gemini チームが公開するエージェントスキル集で、並列サブエージェントで一次資料を確かめて引用付きレポートを書く deep-research と、Gemini 4 向けに調整したフロントエンド設計の gemini-frontend-design を収録する。リポジトリの構成、各スキルの手順と規則、README の評価値、各エージェントへのインストール、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Gemini DemoLab — Gemini チームの deep-research と gemini-frontend-design スキル">
+  <meta property="og:description" content="google-gemini/demolab の解説。Gemini チームが公開するエージェントスキル集で、並列サブエージェントで一次資料を確かめて引用付きレポートを書く deep-research と、Gemini 4 向けに調整したフロントエンド設計の gemini-frontend-design を収録する。リポジトリの構成、各スキルの手順と規則、README の評価値、各エージェントへのインストール、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/demolab.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Gemini DemoLab — Gemini チームの deep-research と gemini-frontend-design スキル">
+  <meta name="twitter:description" content="google-gemini/demolab の解説。Gemini チームが公開するエージェントスキル集で、並列サブエージェントで一次資料を確かめて引用付きレポートを書く deep-research と、Gemini 4 向けに調整したフロントエンド設計の gemini-frontend-design を収録する。リポジトリの構成、各スキルの手順と規則、README の評価値、各エージェントへのインストール、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad:wght@400;500;600;700&family=Sometype+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.52 0.15 252);
+      --chart-2: oklch(0.6 0.09 230);
+      --chart-3: oklch(0.4 0.13 250);
+      --chart-4: oklch(0.72 0.1 70);
+      --chart-5: oklch(0.6 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #1d3a6b;
+      --font-body: 'Afacad', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Sometype Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.11 248);
+        --chart-2: oklch(0.78 0.08 230);
+        --chart-3: oklch(0.88 0.07 245);
+        --chart-4: oklch(0.75 0.1 70);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #b9d3ff;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 26rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap caption { text-align: left; font-size: .75rem; color: var(--text-dim); padding: .6rem 1rem; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.52 0.15 252 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.11 248 / 0.08) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.2rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child { margin-bottom: 0; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 13px; }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.c { text-align: center; }
+    .ve-table-wrap th.c { text-align: center; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 700; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+    .graph-example .arm-a { fill: color-mix(in srgb, var(--card) 85%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .arm-b { fill: var(--muted); stroke: var(--ring); stroke-dasharray: 5 4; }
+    .formula { font-family: var(--font-mono); font-size: .875rem; background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: .75rem 1rem; margin: 1rem 0; overflow-x: auto; white-space: pre; }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Gemini DemoLab</div>
+<a href="#overview">概要</a>
+<a href="#layout">リポジトリの構成</a>
+<a href="#deep-research">deep-research</a>
+<a href="#frontend">gemini-frontend-design</a>
+<a href="#evals">評価値</a>
+<a href="#install">インストール</a>
+<a href="#contribute">スキルの追加</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Gemini DemoLab</h1>
+<p class="subtitle">google-gemini/demolab · プラグイン v1.1.0（2026-11-27 時点の main）· Agent Skills 形式 · Apache-2.0</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — Gemini チームが試したスキルを 1 つのプラグインで配る</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">DEEP-RESEARCH · GEMINI-FRONTEND-DESIGN</span>
+<p class="hero-title"><strong>Gemini チームが作って評価したエージェントスキルを、Claude Code・Codex・Cursor・Antigravity から同じ中身で入れられるようにしたリポジトリ。</strong></p>
+<p>DemoLab は、Web アプリやデモを作るときの手順と設計方針を <a href="https://agentskills.io/">Agent Skills</a> の <code>SKILL.md</code> として配っています。コードやスクリプトはなく、中身はスキル 2 本と、各エージェント向けのプラグイン定義だけです。README は「創作・フロントエンド・実験的なスキル」の置き場と説明しています。</p>
+<p>収録されているのは、調査を複数のサブエージェントに分けて引用付きのレポートにまとめる <strong>deep-research</strong> と、Gemini 4 モデルの癖に合わせて Web の見た目を指示する <strong>gemini-frontend-design</strong> です。Gemini API や SDK の使い方を教えるスキルは別リポジトリの <a href="https://github.com/google-gemini/gemini-skills">google-gemini/gemini-skills</a> にあります。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">2</div><div class="ve-kpi-card__label">収録スキル</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">6</div><div class="ve-kpi-card__label">インストール方法（スキル単位 2 ・ プラグイン 4）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">90%+</div><div class="ve-kpi-card__label">deep-research の出力が選ばれた割合（README）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">67%</div><div class="ve-kpi-card__label">frontend-design ありの方が好まれた割合（スキルなし比、README）</div></div>
+</div>
+<p>リポジトリは 2026-10-20 に作られ、2026-11-10 に gemini-frontend-design、2026-11-27 に deep-research が追加されました。README の末尾には、Google の公式サポート製品ではなく、Google OSS の脆弱性報奨プログラムの対象外であると書かれています。</p>
+</section>
+
+<section id="layout" aria-labelledby="layout-title">
+<h2 class="sec-head" id="layout-title">02 — リポジトリの構成：スキル本体は 1 か所、定義ファイルはエージェントごと</h2>
+<p>スキル本体は <code>skills/</code> にだけ置かれ、各エージェント向けのファイルはどれもリポジトリのルート（<code>./</code>）を 1 つのプラグイン <code>demolab</code> として指しています。版はすべて 1.1.0 で揃っています。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="layout-svg-title">
+<title id="layout-svg-title">DemoLab の構成。Claude Code、Cursor、Codex、Antigravity と共通の plugin.json の定義ファイルが、どれもリポジトリのルートをプラグイン demolab として参照し、その中の skills ディレクトリに deep-research と gemini-frontend-design の SKILL.md がある。skills CLI と ctx7 は skills ディレクトリから個別のスキルを取り出す。</title>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="10" width="270" height="56" rx="8"/>
+<text x="145" y="44" text-anchor="middle" class="small">.claude-plugin/（marketplace ・ plugin）</text>
+<rect x="10" y="78" width="270" height="56" rx="8"/>
+<text x="145" y="112" text-anchor="middle" class="small">.cursor-plugin/plugin.json</text>
+<rect x="10" y="146" width="270" height="56" rx="8"/>
+<text x="145" y="180" text-anchor="middle" class="small">.codex-plugin/ ＋ .agents/plugins/</text>
+<rect x="10" y="214" width="270" height="56" rx="8"/>
+<text x="145" y="248" text-anchor="middle" class="small">plugin.json（ルート）</text>
+<rect class="fix" x="370" y="60" width="240" height="160" rx="8"/>
+<text x="490" y="100" text-anchor="middle">プラグイン demolab</text>
+<text x="490" y="128" text-anchor="middle" class="small">source: "./"（リポジトリ全体）</text>
+<text x="490" y="152" text-anchor="middle" class="small">version 1.1.0</text>
+<text x="490" y="176" text-anchor="middle" class="small">skills: "./skills"</text>
+<rect x="700" y="50" width="250" height="80" rx="8"/>
+<text x="825" y="84" text-anchor="middle">deep-research</text>
+<text x="825" y="108" text-anchor="middle" class="small">SKILL.md（手順 5 つ）</text>
+<rect x="700" y="150" width="250" height="80" rx="8"/>
+<text x="825" y="184" text-anchor="middle">gemini-frontend-design</text>
+<text x="825" y="208" text-anchor="middle" class="small">SKILL.md（規則 5 章）</text>
+<rect class="dash" x="700" y="255" width="250" height="60" rx="8"/>
+<text x="825" y="290" text-anchor="middle" class="small">skills CLI ・ ctx7 で個別に取得</text>
+<path d="M280,38 L366,110" marker-end="url(#arr)"/>
+<path d="M280,106 L366,126" marker-end="url(#arr)"/>
+<path d="M280,174 L366,150" marker-end="url(#arr)"/>
+<path d="M280,242 L366,180" marker-end="url(#arr)"/>
+<path d="M610,120 L696,92" marker-end="url(#arr)"/>
+<path d="M610,160 L696,188" marker-end="url(#arr)"/>
+<path class="back" d="M825,255 L825,234" marker-end="url(#arr)"/>
+</svg>
+<figcaption>各 JSON ファイルの内容をもとに作図。<code>skills</code> キーを明示しているのは <code>.codex-plugin/plugin.json</code> だけで、ほかは <code>skills/</code> の既定の場所に頼っている。</figcaption>
+</figure>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>ファイル</th><th>使う側</th><th>中身</th></tr></thead>
+<tbody>
+<tr><td><code>.claude-plugin/marketplace.json</code></td><td>Claude Code</td><td>マーケットプレイス <code>demolab</code> に、<code>source: "./"</code> のプラグイン <code>demolab</code> を 1 つ載せる</td></tr>
+<tr><td><code>.claude-plugin/plugin.json</code></td><td>Claude Code</td><td>名前・版・説明・作者（Google）・キーワード</td></tr>
+<tr><td><code>.cursor-plugin/plugin.json</code></td><td>Cursor</td><td>表示名 Gemini DemoLab と同じメタデータ</td></tr>
+<tr><td><code>.codex-plugin/plugin.json</code></td><td>OpenAI Codex</td><td>同じメタデータに <code>"skills": "./skills"</code> を加える</td></tr>
+<tr><td><code>.agents/plugins/marketplace.json</code></td><td>Codex のマーケットプレイス</td><td>ローカルパス <code>./</code> のプラグイン。<code>installation: AVAILABLE</code>、<code>authentication: ON_INSTALL</code>、カテゴリ Developer Tools</td></tr>
+<tr><td><code>plugin.json</code></td><td>Antigravity など</td><td>表示名を含む共通のメタデータ</td></tr>
+</tbody>
+</table>
+</div>
+<p>どちらの <code>SKILL.md</code> も frontmatter に <code>license: Apache-2.0</code>、<code>metadata.author: Google Gemini</code>、<code>origin: gemini-original</code>、<code>version: "1.0.0"</code> を持ちます。スキル個別の版（1.0.0）とプラグインの版（1.1.0）は別に管理されています。</p>
+</section>
+
+<section id="deep-research" aria-labelledby="dr-title">
+<h2 class="sec-head" id="dr-title">03 — deep-research：主任研究者として調査を分け、並列に集め、引用付きで書く</h2>
+<p>エージェントを「主任研究者」として振る舞わせ、並列に動くサブエージェントに調査を分担させてから 1 本のレポートにまとめさせるスキルです。<code>description</code> は、広い調査、複数の観点からの調査、網羅的な比較に使い、単純な事実確認には使わないと定めています。本文は 21 行で、手順は 5 つです。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 300" role="img" aria-labelledby="dr-svg-title">
+<title id="dr-svg-title">deep-research の流れ。主任研究者がテーマを 3 から 5 個の重ならない問いに分け、research サブエージェントを並列に起動する。各サブエージェントは 8 から 12 回の検索予算で一次資料を確かめ、検証済みの結果と残った穴を返す。主任は止まった 1 本を打ち切り、必要なら追加調査を 1 回だけ行い、引用付きのレポートを書く。</title>
+<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect class="fix" x="10" y="100" width="200" height="100" rx="8"/>
+<text x="110" y="136" text-anchor="middle">主任研究者</text>
+<text x="110" y="160" text-anchor="middle" class="small">範囲を確かめ</text>
+<text x="110" y="180" text-anchor="middle" class="small">3〜5 個の問いに分ける</text>
+<rect x="320" y="20" width="280" height="70" rx="8"/>
+<text x="460" y="50" text-anchor="middle">research サブエージェント A</text>
+<text x="460" y="72" text-anchor="middle" class="small">観点・期間・資料の範囲が別</text>
+<rect x="320" y="115" width="280" height="70" rx="8"/>
+<text x="460" y="145" text-anchor="middle">research サブエージェント B</text>
+<text x="460" y="167" text-anchor="middle" class="small">検索・ツール 8〜12 回まで</text>
+<rect class="dash" x="320" y="210" width="280" height="70" rx="8"/>
+<text x="460" y="240" text-anchor="middle">browser サブエージェント</text>
+<text x="460" y="262" text-anchor="middle" class="small">ページ全体やログイン後の画面を読む</text>
+<rect class="fix" x="710" y="100" width="240" height="100" rx="8"/>
+<text x="830" y="136" text-anchor="middle">統合</text>
+<text x="830" y="160" text-anchor="middle" class="small">停止した 1 本は打ち切る</text>
+<text x="830" y="180" text-anchor="middle" class="small">引用付きレポート</text>
+<path d="M210,140 L316,58" marker-end="url(#arr2)"/>
+<path d="M210,150 L316,150" marker-end="url(#arr2)"/>
+<path d="M210,160 L316,240" marker-end="url(#arr2)"/>
+<path d="M600,58 L706,136" marker-end="url(#arr2)"/>
+<path d="M600,150 L706,150" marker-end="url(#arr2)"/>
+<path d="M600,240 L706,166" marker-end="url(#arr2)"/>
+<text x="653" y="40" text-anchor="middle" class="edge-label small">検証済みの結果</text>
+<text x="653" y="282" text-anchor="middle" class="edge-label small">＋ 残った穴</text>
+</svg>
+<figcaption><code>skills/deep-research/SKILL.md</code> の Workflow をもとに作図。破線は必要なときだけ使うサブエージェント。</figcaption>
+</figure>
+<ol class="steps">
+<li><h3>向きを決める（Orient）</h3><p>範囲が本当に曖昧なときだけ確認します。知らない分野なら 1 回だけ検索して全体を把握します。狭い問いや 1 つの事実なら直接答えるか、サブエージェントを 2 個までにします。広いテーマは重ならない 3〜5 個の問いに分け、遅いモデルや思考量の多いモデルでは 2〜3 個に抑えます。</p></li>
+<li><h3>並列に集める（Gather）</h3><p><code>research</code> サブエージェントを同時に起動し、全文を読む必要があるページやログインが要るページには <code>browser</code> を使います。各サブエージェントには別々の観点、期間、資料の範囲と、検索やツール呼び出し 8〜12 回の予算を渡します。サブエージェントを使えない環境では、主任が同じ調査を自分で行います。</p></li>
+<li><h3>一次資料で確かめる（Keep evidence primary）</h3><p>検索結果の抜粋ではなく一次資料で主張を確かめさせ、重要な数値には原文の引用か生の出力を付けさせます。予算を使い切ったら、検索を繰り返さずに、確かめられた部分と残った穴を返させます。</p></li>
+<li><h3>穴を埋め、遅れを待たない（Resolve gaps）</h3><p>結果は届いた順に読みます。大半が終わって 1 本だけ止まっていれば、それを打ち切って先へ進みます。重要な穴が残る場合だけ追加調査を 1 回行い、検証専用のサブエージェントは重要度が高いレポートや数値の多いレポートに限って起動します。</p></li>
+<li><h3>まとめる（Synthesize）</h3><p>Artifact のディレクトリが使えればそこにレポートを書き、ヘッドレス実行なら返答に直接書きます。文体は Simplified Technical English、引用はクリックできるインライン形式、冒頭に 2 文の要約を置き、資料が食い違うときやデータが欠けるときは短い Unresolved 節を付けます。Artifact に書いた場合、チャットには置き場所と主な判断だけを返します。</p></li>
+</ol>
+<div class="ve-callout"><strong>サブエージェントの数と予算に上限がある理由：</strong>手順は「分けすぎない」「探し続けない」「遅い 1 本を待たない」の 3 点で止まり方を決めています。並列化で速くする一方、検索の繰り返しや待ち時間で全体が止まるのを防ぐための上限です。</div>
+</section>
+
+<section id="frontend" aria-labelledby="fd-title">
+<h2 class="sec-head" id="fd-title">04 — gemini-frontend-design：Gemini 4 の癖を前提にした Web 設計の規則</h2>
+<p>Web サイトや Web アプリを作るとき、または作り直すときに使うスキルです。245 行あり、「見た目の方向をはっきり決め、ページの目的に合った最初の画面を作り、装飾的な UI 部品ではなく文字組み・比率・色・画像・動きで体験を作る」という方針を、5 つの章の具体的な数値と禁止事項に落としています。最後に、描画した画面を見て確かめるよう求めます。</p>
+<div class="card-grid">
+<div class="ve-card"><h3>1. 見た目の方向を題材から決める</h3><p>指定された雰囲気があればそれに従い、なければ題材の素材・環境・利用者から色と配置を決めます。モデルが選びがちな「ベージュやクリームにテラコッタ」「暗いスレートに紫のネオン」は、指定がない限り避けるよう名指ししています。ナビゲーションは 1 行にまとめ、ブランド名をリンクより強く見せます。</p></div>
+<div class="ve-card"><h3>2. 最初の画面を形式に合わせる</h3><p>ニュース、ブログ、ダッシュボード、ドキュメント、ツール、履歴書はヒーローを置かず、いきなり中身を見せます。ヒーローを置く場合は左右 50/50 の分割をやめ、見出しを画面幅いっぱいに使い、補足は 25 語以内、主ボタンは 1 つにします。ヒーローの下端に数値の帯を並べることは禁止しています。</p></div>
+<div class="ve-card"><h3>3. 画像と動き</h3><p>画像生成ツール（<code>generate_image</code> など）があれば項目ごとに別の画像を作ってプロジェクト内に保存し、なければ SVG や CSS で描きます。外部の画像 URL を推測で書くことは禁止です。遷移は 140〜240 ms、<code>ease-in</code> と <code>transition: all</code> は使わず、<code>prefers-reduced-motion</code> に従います。</p></div>
+<div class="ve-card"><h3>4. 避ける UI と文言</h3><p>見出しの上の小さなラベル（eyebrow）、飾りのチップやバッジ、<code>01</code> のような番号、偽の「LIVE」表示、入れ子のカード、ボタンの並びを避けます。文言では「seamless」「elevate」などの決まり文句と、生成した文章でのエムダッシュを禁止しています。</p></div>
+</div>
+<h3>文字組みの数値規則</h3>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>項目</th><th>規則</th></tr></thead>
+<tbody>
+<tr><td>フォントの数</td><td>最大 2 ファミリー。価格やカウントのために等幅を 3 つ目に足さず、<code>font-variant-numeric: tabular-nums</code> を使う（コードやターミナルのツールは除く）</td></tr>
+<tr><td>本文の文字サイズ</td><td>ヒーローより下は最大 3 段階。小見出し・ボタン・ラベルは太さ、書体、色で区別する。密なダッシュボードや表を頼まれたときだけ 4 段階</td></tr>
+<tr><td>例外</td><td>最初の画面のヒーロー見出し（<code>&lt;h1&gt;</code>）とナビのブランド名は段階に数えない。大きなサイズの目安は <code>clamp(3.5rem, 7.5vw, 8rem)</code>、行送り 0.9〜1.0</td></tr>
+<tr><td>最小サイズ</td><td>最初の画面に 13px（<code>0.8125rem</code>）未満の文字を置かない</td></tr>
+<tr><td>本文</td><td>段落とリストは同じサイズ。1 行は 65ch 以内。UI ラベルと表見出しは sentence case（全大文字にしない）</td></tr>
+<tr><td>色のトークン</td><td>背景・副面・本文・弱い本文（WCAG AA の 4.5:1 以上）・アクセント 1 色を <code>:root</code> 変数か Tailwind の <code>@theme</code> で定義する</td></tr>
+</tbody>
+</table>
+</div>
+<h3>5. 仕上げの確認</h3>
+<p>最後の章は、納品前のチェックリストと画面の確認です。チェックリストは「最初の画面の形式」「文字組み」「飾りの UI がないこと」「文言と遷移」の 4 項目で、上の規則をまとめ直したものです。ブラウザやスクリーンショットのツールがあれば、ローカルのサーバーを起動してフォントと画像を読み込ませ、デスクトップの最初の画面、スクロールした下の部分、390×844 のモバイル画面を撮り、重なり、はみ出し、横スクロールがないかを見て、修正は 1 回にまとめて行います。</p>
+</section>
+
+<section id="evals" aria-labelledby="evals-title">
+<h2 class="sec-head" id="evals-title">05 — 評価値：README に書かれた選好の割合</h2>
+<p>README の「Performance」節には、各スキルについて次の数値があります。どちらも Gemini 4 モデルでの評価です。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>スキル</th><th>比較の相手</th><th class="c">スキルありが選ばれた割合</th><th>評価の方法（README の記述）</th></tr></thead>
+<tbody>
+<tr><td>deep-research</td><td>明記なし</td><td class="c">90% 超</td><td>数百件のブラインド評価で、評価者が出力を選んだ割合</td></tr>
+<tr><td>gemini-frontend-design</td><td>スキルなし</td><td class="c">67%</td><td>利用者の選好</td></tr>
+<tr><td>gemini-frontend-design</td><td>広く使われている第三者のフロントエンド設計スキル</td><td class="c">75%</td><td>利用者の選好</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-callout"><strong>読むときの前提：</strong>リポジトリには評価のプロンプト、件数の内訳、評価者、比較した第三者スキルの名前、生データが含まれていません。deep-research の比較相手も明記されていません。数値は README の記述であり、このページでは再現していません。gemini-frontend-design は「モデルごとに設計の癖が違う」という前提で Gemini 4 向けに書かれているため、他のモデルで同じ差が出るとは限りません。</div>
+</section>
+
+<section id="install" aria-labelledby="install-title">
+<h2 class="sec-head" id="install-title">06 — インストール：スキル単位か、プラグイン全体か</h2>
+<p>README は 6 通りの方法を挙げています。skills CLI と ctx7 はスキルを 1 本ずつ入れられ、README はこちらを推奨としています。Antigravity、Claude Code、Cursor、Codex はプラグイン <code>demolab</code> として 2 本まとめて入ります。</p>
+<h3>スキル単位（推奨）</h3>
+<div class="ve-code-block"><pre><code># Vercel の skills CLI
+npx skills add google-gemini/demolab --skill deep-research
+npx skills add google-gemini/demolab --skill gemini-frontend-design
+npx skills add google-gemini/demolab --list      # 一覧から選ぶ
+
+# Context7 の skills CLI
+npx ctx7 skills install /google-gemini/demolab deep-research
+npx ctx7 skills install /google-gemini/demolab gemini-frontend-design</code></pre></div>
+<h3>プラグインとして</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>エージェント</th><th>コマンド</th></tr></thead>
+<tbody>
+<tr><td>Antigravity</td><td><code>agy plugin install https://github.com/google-gemini/demolab</code></td></tr>
+<tr><td>Claude Code</td><td><code>/plugin marketplace add google-gemini/demolab</code> → <code>/plugin install demolab@demolab</code></td></tr>
+<tr><td>Cursor</td><td><code>/add-plugin google-gemini/demolab</code></td></tr>
+<tr><td>OpenAI Codex</td><td><code>codex plugin marketplace add https://github.com/google-gemini/demolab</code> → <code>codex plugin add demolab@demolab</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>どちらのスキルも <code>description</code> に使う場面が書かれているため、入れた後は依頼の内容に応じてエージェントが読み込みます。名前を指定して呼び出すこともできます。</p>
+</section>
+
+<section id="contribute" aria-labelledby="contribute-title">
+<h2 class="sec-head" id="contribute-title">07 — スキルの追加：CONTRIBUTING.md の手順</h2>
+<ol class="steps">
+<li><h3>ディレクトリを作る</h3><p><code>skills/&lt;skill-name&gt;/</code> を作るか、<code>npx skills init skills/&lt;skill-name&gt;</code> を実行します。</p></li>
+<li><h3>SKILL.md を書く</h3><p>frontmatter に必須の <code>name</code> と <code>description</code> を書き、<code>npx skills</code> で見つけてインストールできるようにします。</p></li>
+<li><h3>必要なら再現手順を付ける</h3><p>スキルのディレクトリに <code>README.md</code> を置き、デモの投稿や動画、使ったプロンプト、再現手順を書きます。補助スクリプトは <code>scripts/</code> に置きます。</p></li>
+</ol>
+<p>提出には Google の CLA への署名と、1 件以上の承認レビューが必要です。チェックリストは、ソースとスクリプトに Apache 2.0 の著作権ヘッダー（<code>Copyright 2026 Google LLC</code>）を付けること、公開されている Gemini API とサービスだけを使うこと、API キーや <code>.env</code> を含めないこと、社内のリンクやホスト名を書かないことの 4 点です。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">08 — 注意点</h2>
+<ul>
+<li><strong>公式サポートはない：</strong>README は Google の公式サポート製品ではないと明記しています。Google OSS の脆弱性報奨プログラムの対象外です。</li>
+<li><strong>エージェントによっては使えない名前がある：</strong>deep-research は <code>research</code> と <code>browser</code> という種類のサブエージェントと、「Artifact Directory Path」を前提に書かれています。gemini-frontend-design も <code>generate_image</code> を例に挙げています。これらがない環境では、サブエージェントを使わずに主任が調べる、画像は SVG や CSS で描く、という代わりの手順がスキル内に書かれています。</li>
+<li><strong>Gemini 4 向けに調整されている：</strong>評価値はどちらも Gemini 4 モデルでのもので、gemini-frontend-design の禁止事項は Gemini の癖を前提にしています。他のモデルで使うと、規則が過剰になったり不足したりする場合があります。</li>
+<li><strong>評価の根拠は公開されていない：</strong>評価の件数、評価者、比較対象、プロンプトはリポジトリにありません（<a href="#evals">05</a>）。</li>
+<li><strong>設計の規則は強い既定値：</strong>gemini-frontend-design は eyebrow、番号付き見出し、バッジ、エムダッシュなどを一律に禁止します。既存のコードベースではそのフレームワークとデザイントークンに従うよう書かれていますが、禁止事項の一覧そのものには、利用者が見た目を指定した場合以外の例外がありません。既存のスタイルガイドと食い違う場合は、依頼側で優先順位を指示する必要があります。</li>
+<li><strong>レポートの文体：</strong>deep-research のレポートは Simplified Technical English で書く指示になっています。日本語など別の言語で出力させたい場合は、依頼側で指定する必要があります。</li>
+<li><strong>収録数は少ない：</strong>2026-11-27 時点でスキルは 2 本です。CONTRIBUTING.md はデモ用スキルの追加を想定した手順になっています。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">09 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/google-gemini/demolab">google-gemini/demolab</a> — README.md、CONTRIBUTING.md、LICENSE</li>
+<li><code>skills/deep-research/SKILL.md</code>、<code>skills/gemini-frontend-design/SKILL.md</code></li>
+<li><code>plugin.json</code>、<code>.claude-plugin/marketplace.json</code>、<code>.claude-plugin/plugin.json</code>、<code>.cursor-plugin/plugin.json</code>、<code>.codex-plugin/plugin.json</code>、<code>.agents/plugins/marketplace.json</code></li>
+<li><a href="https://agentskills.io/">Agent Skills</a>、<a href="https://github.com/google-gemini/gemini-skills">google-gemini/gemini-skills</a></li>
+</ul>
+<p class="source-note">確認日: 2026-11-29 · ソース: <a href="https://github.com/google-gemini/demolab/tree/6a5e364114af46a31afd64f833a41e3d83271da6">6a5e364</a>（2026-11-27、プラグイン v1.1.0）。原文は英語で、本ページの引用・要約は日本語訳です。スキルは実行しておらず、ソースと文書の記述にもとづきます。評価値はすべて README に記載された値です。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
