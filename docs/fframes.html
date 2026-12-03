@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fframes — Rust と SVG でコードから動画を描き、AI エージェントに作らせるフレームワーク</title>
+  <meta name="description" content="dmtrKovalenko/fframes の解説。1 フレームを SVG ツリーを返す Rust 関数として書き、CPU（tiny-skia）か Skia GPU で描いて FFmpeg で書き出す動画フレームワーク。描画から書き出しまでの流れ、クレート構成、各動画に付くコマンドライン、エージェント用スキル fframes-video、Remotion との比較測定、導入手順、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="fframes — Rust と SVG でコードから動画を描き、AI エージェントに作らせるフレームワーク">
+  <meta property="og:description" content="dmtrKovalenko/fframes の解説。1 フレームを SVG ツリーを返す Rust 関数として書き、CPU（tiny-skia）か Skia GPU で描いて FFmpeg で書き出す動画フレームワーク。描画から書き出しまでの流れ、クレート構成、各動画に付くコマンドライン、エージェント用スキル fframes-video、Remotion との比較測定、導入手順、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/fframes.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="fframes — Rust と SVG でコードから動画を描き、AI エージェントに作らせるフレームワーク">
+  <meta name="twitter:description" content="dmtrKovalenko/fframes の解説。1 フレームを SVG ツリーを返す Rust 関数として書き、CPU（tiny-skia）か Skia GPU で描いて FFmpeg で書き出す動画フレームワーク。描画から書き出しまでの流れ、クレート構成、各動画に付くコマンドライン、エージェント用スキル fframes-video、Remotion との比較測定、導入手順、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=Kode+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.55 0.16 42);
+      --chart-2: oklch(0.55 0.1 155);
+      --chart-3: oklch(0.42 0.13 40);
+      --chart-4: oklch(0.72 0.1 85);
+      --chart-5: oklch(0.6 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #7a2e12;
+      --font-body: 'Albert Sans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Kode Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.12 50);
+        --chart-2: oklch(0.78 0.09 155);
+        --chart-3: oklch(0.88 0.07 55);
+        --chart-4: oklch(0.8 0.1 85);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #ffc9a8;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.55 0.16 42 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.12 50 / 0.08) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.2rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child { margin-bottom: 0; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .bar-row { display: grid; grid-template-columns: 13rem 1fr 5.5rem; gap: .75rem; align-items: center; margin: .5rem 0; font-size: .875rem; }
+    .bar-track { height: .9rem; background: var(--muted); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--chart-1); border-radius: 999px; }
+    .bar-fill.fast { background: var(--chart-2); }
+    .bar-val { font-family: var(--font-mono); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+      .bar-row { grid-template-columns: 1fr 4.5rem; }
+      .bar-row .bar-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">fframes</div>
+<a href="#overview">概要</a>
+<a href="#pipeline">描画から書き出しまで</a>
+<a href="#code">動画の書き方</a>
+<a href="#crates">クレート構成</a>
+<a href="#cli">コマンドライン</a>
+<a href="#skill">エージェント用スキル</a>
+<a href="#bench">Remotion との比較</a>
+<a href="#start">導入</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>fframes</h1>
+<p class="subtitle">dmtrKovalenko/fframes · v1.4.1（2026-12-02 時点の main）· Rust（Edition 2024）· MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 1 フレームを 1 つの SVG ツリーとして Rust で書く動画フレームワーク</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">RUST · SVG · SKIA · FFMPEG</span>
+<p class="hero-title"><strong>動画を Rust の構造体として定義し、フレームごとに SVG ツリーを返させ、それを CPU か GPU で描いて FFmpeg で MP4 や WebM にする。</strong></p>
+<p>fframes は、コードから動画を書き出すためのフレームワークです。README は「動画のコードを何千行も自分で書く人はいない」という前提に立ち、目標を 3 つ挙げています。AI エージェントが速く試行を繰り返せること、人が見られるリアルタイムのプレビューがあること、書き出しが速いこと（Remotion の 30 倍以上と記載）です。</p>
+<p>始め方として最初に案内されているのは、エージェント用のスキルを入れて、作りたい動画を AI エージェントに頼む方法です。スキルはプロジェクトの作成、デザイン、音声、確認、書き出しまでの手順をまとめたもので、エージェントは動画を再生せずに PNG や数値で結果を確かめながら作業します。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">29.7×</div><div class="ve-kpi-card__label">Skia GPU と Remotion + MediaBunny の書き出し時間の比（作者の測定、1 回）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">約 10×</div><div class="ve-kpi-card__label">Skia バックエンドと CPU バックエンドの速度差（1080p、ドキュメント記載）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">21</div><div class="ve-kpi-card__label">リポジトリ内のサンプル動画</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">9</div><div class="ve-kpi-card__label">各動画に付くコマンド（render・inspect・strip など）</div></div>
+</div>
+<p>リポジトリの最初のコミットは 2021-09-19 で、2021 年の告知動画がサンプル <code>marketing</code> として残っています。v1.0.0 は 2026-09-27 に付けられ、v1.4.1（2026-11-01）まで約 1 か月で 6 つのタグが打たれました。作者は Dmitriy Kovalenko です。</p>
+</section>
+
+<section id="pipeline" aria-labelledby="pipeline-title">
+<h2 class="sec-head" id="pipeline-title">02 — 描画から書き出しまで：フレームを区間に分け、並列に描いて符号化する</h2>
+<p>動画は <code>Video</code> トレイトを実装した構造体です。<code>render_frame</code> が各フレームの <code>Svgr</code>（SVG ツリー）を返し、描画バックエンドがそれを画素にし、FFmpeg（libav）が符号化します。この関数は複数のスレッドから同時に呼ばれます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 360" role="img" aria-labelledby="pipe-svg-title">
+<title id="pipe-svg-title">fframes の書き出しの流れ。Video を実装した構造体の render_frame がフレームごとに svgr! マクロで SVG ツリーを返す。フレームスケジューラがタイムラインを最大 128 の区間に分けて各スレッドにフレームを配る。描画バックエンドは CPU の tiny-skia か Skia GPU（Metal または Vulkan）。区間ごとに FFmpeg のエンコーダが中間ファイルを書き、最後に連結し、AudioMap から作った音声と合わせて MP4 や WebM になる。</title>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect class="fix" x="10" y="20" width="220" height="110" rx="8"/>
+<text x="120" y="52" text-anchor="middle">impl Video</text>
+<text x="120" y="78" text-anchor="middle" class="mono">render_frame(frame)</text>
+<text x="120" y="100" text-anchor="middle" class="small">svgr! で SVG ツリーを返す</text>
+<text x="120" y="118" text-anchor="middle" class="small">定数部分は静的に保持</text>
+<rect x="10" y="230" width="220" height="80" rx="8"/>
+<text x="120" y="262" text-anchor="middle">AudioMap</text>
+<text x="120" y="286" text-anchor="middle" class="small">音楽・声・効果音の配置と音量</text>
+<rect x="300" y="20" width="200" height="110" rx="8"/>
+<text x="400" y="52" text-anchor="middle">FrameScheduler</text>
+<text x="400" y="78" text-anchor="middle" class="small">最大 128 区間に分割</text>
+<text x="400" y="100" text-anchor="middle" class="small">空いたスレッドに</text>
+<text x="400" y="118" text-anchor="middle" class="small">フレームを配る</text>
+<rect class="alt" x="570" y="10" width="170" height="60" rx="8"/>
+<text x="655" y="36" text-anchor="middle">CPU（tiny-skia）</text>
+<text x="655" y="56" text-anchor="middle" class="small">既定 ・ 多スレッド</text>
+<rect class="fix" x="570" y="80" width="170" height="60" rx="8"/>
+<text x="655" y="106" text-anchor="middle">Skia GPU</text>
+<text x="655" y="126" text-anchor="middle" class="small">Metal ・ Vulkan</text>
+<rect x="790" y="20" width="160" height="110" rx="8"/>
+<text x="870" y="52" text-anchor="middle">SegmentWriter</text>
+<text x="870" y="78" text-anchor="middle" class="small">区間ごとに</text>
+<text x="870" y="100" text-anchor="middle" class="small">順に符号化して</text>
+<text x="870" y="118" text-anchor="middle" class="small">中間ファイルへ</text>
+<rect class="fix" x="700" y="230" width="250" height="80" rx="8"/>
+<text x="825" y="262" text-anchor="middle">連結 ＋ 音声ミックス</text>
+<text x="825" y="286" text-anchor="middle" class="small">out.mp4 ・ out.webm</text>
+<path d="M230,75 L296,75" marker-end="url(#arr)"/>
+<path d="M500,60 L566,42" marker-end="url(#arr)"/>
+<path d="M500,90 L566,108" marker-end="url(#arr)"/>
+<path d="M740,40 L786,62" marker-end="url(#arr)"/>
+<path d="M740,110 L786,90" marker-end="url(#arr)"/>
+<path d="M870,130 L850,226" marker-end="url(#arr)"/>
+<path d="M230,270 L696,270" marker-end="url(#arr)"/>
+<text x="460" y="262" text-anchor="middle" class="edge-label">音声は区間に合わせて切り出し、最後に合流</text>
+<text x="655" y="172" text-anchor="middle" class="edge-label">GPU のテクスチャを直接エンコーダへ渡せる場合あり</text>
+</svg>
+<figcaption>AGENTS.md と <code>fframes/src/renderer/</code>（<code>scheduler.rs</code>、<code>segment_writer.rs</code>、<code>concatenator.rs</code>）をもとに作図。</figcaption>
+</figure>
+<div class="card-grid">
+<div class="ve-card"><h3>区間に分けて並列に符号化する</h3><p>スケジューラはタイムラインを最大 128 の区間に分け、それぞれを別のエンコーダで書きます。区間の切り方はフレーム数と最小区間長だけで決まり、スレッド数や速さには左右されません。区間内のフレームは順不同で届いても、順番に並べ直して符号化されます。</p></div>
+<div class="ve-card"><h3>変わらない部分を描き直さない</h3><p><code>svgr!</code> マクロは <code>{}</code> を含まない部分を静的なサブツリーとして扱い、フレーム間でキャッシュします。Skia バックエンドはそのサブツリーをピクチャとして保持します。そのためドキュメントは、装飾は固定のマークアップにし、動かす値は外側の <code>&lt;g transform opacity&gt;</code> に置くよう勧めています。</p></div>
+<div class="ve-card"><h3>GPU からの受け渡しを 3 段階で選ぶ</h3><p>Skia バックエンドは、エンコーダが受け取れる最も速い方法を選びます。VideoToolbox や Vulkan Video ではテクスチャをそのまま渡し、画素を読み戻しません。それができない場合は GPU 上で YUV に変換して読み戻し、それも使えない画素形式では RGBA を読み戻して CPU で変換します。</p></div>
+<div class="ve-card"><h3>同じツリーをプレビューにも使う</h3><p>書き出しと同じ SVG ツリーを、音声付きのネイティブのプレビューウィンドウ（<code>fframes-native-player</code>）と、WebAssembly で動く Web エディタにも渡します。GPU プレビューは Skia でウィンドウに直接描き、既定で最大 4 フレーム分のツリーを先に用意します。</p></div>
+</div>
+</section>
+
+<section id="code" aria-labelledby="code-title">
+<h2 class="sec-head" id="code-title">03 — 動画の書き方：Video トレイトと svgr! マクロ</h2>
+<p>README に載っている <code>examples/hello-world</code> の抜粋です。1920×1080・30 fps・30 秒の動画で、青い四角が <code>timeline!</code> に沿って 3 区間を移動し、文字列に現在のフレーム番号と秒数を表示します。</p>
+<div class="ve-code-block"><pre><code>impl Video for HelloWorldVideo&lt;'_&gt; {
+    const FPS: usize = 30;
+    const WIDTH: usize = 1920;
+    const HEIGHT: usize = 1080;
+
+    fn duration(&amp;self) -&gt; fframes::Duration&lt;'_&gt; {
+        fframes::Duration::Seconds(30.)
+    }
+
+    fn audio(&amp;self) -&gt; AudioMap&lt;'_&gt; {
+        AudioMap::none()
+    }
+
+    fn render_frame(&amp;self, frame: Frame, ctx: &amp;FFramesContext) -&gt; fframes::Svgr&lt;'_&gt; {
+        fframes::svgr!(
+            &lt;svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"
+                 width={ctx.current_video_size.width} height={ctx.current_video_size.height}&gt;
+                &lt;rect x="400" y="400" width="200" height="200" fill="blue"
+                    transform={frame.animate(fframes::timeline!(
+                        at 0., animate Transform::translate(0, 0) =&gt; Transform::translate(200, 480), Easing::Linear,
+                        at 2. =&gt; 6.0, animate Transform::translate(200, 480) =&gt; Transform::translate(750, -400), Easing::Linear,
+                        at 6.0 =&gt; 10.0, animate Transform::translate(750, -400) =&gt; Transform::translate(1310, 480), Easing::Linear,
+                    ))}
+                /&gt;
+                &lt;text x="100" y="440" font-family="JetBrains Mono" font-size="74" font-weight="500" fill="#3b5563"&gt;
+                    {format!("This frame index: {}, second: {:.2}", frame.index, frame.seconds())}
+                &lt;/text&gt;
+            &lt;/svg&gt;
+        )
+    }
+}</code></pre></div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>要素</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>FPS</code> / <code>WIDTH</code> / <code>HEIGHT</code></td><td>フレームレートと解像度。関連定数として固定する</td></tr>
+<tr><td><code>duration()</code></td><td>長さ。<code>Duration::Auto</code> にするとシーンの長さの合計になる</td></tr>
+<tr><td><code>define_scenes()</code></td><td>タイムラインをシーンに分ける。シーン内の <code>frame.seconds()</code> はシーンの開始から数える。<code>Overlap::Previous(0.4)</code> でクロスフェード</td></tr>
+<tr><td><code>timeline!</code> ・ <code>Easing::Spring</code></td><td>値の補間。終了時刻を書かないばねは自然に止まるまで動く</td></tr>
+<tr><td><code>audio()</code></td><td><code>AudioTrack</code> を並べた <code>AudioMap</code>。音量（dB）、フェード、声の下で音楽を下げる <code>duck_under_voice()</code> を指定する</td></tr>
+<tr><td><code>media/</code></td><td>フォント、画像、音声をバイナリに埋め込む（<code>include_media_dir!</code>）。フォントはファミリー名と数値の <code>font-weight</code> で参照する</td></tr>
+</tbody>
+</table>
+</div>
+<p>ほかに、撮影した映像の一部を再生する <code>fframes::Clip</code>、WebVTT や JSON の字幕を描く <code>Captions</code>、SkSL や Shadertoy の GLSL を Skia 上で動かす <code>fframes::Shader</code>、three.js 風のシーングラフで 3D を描く <code>fframes::three_d</code>（feature <code>3d</code>）、Lottie の再生（feature <code>lottie</code>）、自前の wgpu パスの結果を GPU から出さずに合成する <code>fframes::wgpu_layer</code> があります。</p>
+</section>
+
+<section id="crates" aria-labelledby="crates-title">
+<h2 class="sec-head" id="crates-title">04 — クレート構成</h2>
+<p>Cargo ワークスペースで、ライブラリのクレートはすべて 1.4.1 に揃えられています。SVG の描画は作者の別リポジトリ <a href="https://github.com/dmtrKovalenko/svgr">svgr</a>（<code>svgr</code> / <code>usvgr</code> 0.50.3）、FFmpeg のバインディングは作者のフォーク <code>ffmpeg-sys-fframes</code> 9.0.0 に依存します。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>ディレクトリ</th><th>中身</th></tr></thead>
+<tbody>
+<tr><td><code>fframes</code></td><td>本体。<code>Video</code> / <code>Scene</code> トレイト、svgr ツリー、アニメーション、文字、CPU レンダラ、符号化、<code>fframes::cli</code></td></tr>
+<tr><td><code>fframes-media</code></td><td>FFmpeg による音声・映像の復号、フォント、画像、字幕</td></tr>
+<tr><td><code>fframes-skia-renderer</code></td><td>Skia バックエンド（Vulkan ・ Metal の GPU、または Skia の CPU）</td></tr>
+<tr><td><code>fframes-native-player</code></td><td>音声付きのリアルタイムプレビューウィンドウ</td></tr>
+<tr><td><code>fframes-editor</code> ・ <code>fframes-editor-controller</code></td><td>Web エディタ（ReScript ＋ React 19、npm の <code>@fframes/editor</code>）と、Video を WASM でつなぐブリッジ</td></tr>
+<tr><td><code>fframes-three-d</code></td><td>three.js 風のシーングラフ、glTF、CPU ラスタライザまたは wgpu</td></tr>
+<tr><td><code>svgr-macro</code> ・ <code>media-dir-macro</code></td><td><code>svgr!</code>（SVG の DSL と静的サブツリーのハッシュ化）と <code>include_media_dir!</code></td></tr>
+<tr><td><code>webvtt-parser</code> ・ <code>fframes-test-utils</code></td><td>字幕形式のパーサと、svgr ツリーのスナップショット用ヘルパー</td></tr>
+<tr><td><code>cargo-fframes</code></td><td><code>cargo fframes new</code> による雛形の生成（テンプレートは単一シーン・複数シーン、CPU 用・Skia 用の <code>main.rs</code>）</td></tr>
+<tr><td><code>render-bench</code> ・ <code>e2e</code> ・ <code>examples</code></td><td>速度測定、画像の回帰テスト、サンプル動画 21 本</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<h2 class="sec-head" id="cli-title">05 — コマンドライン：動画を再生せずに確かめる</h2>
+<p><code>main.rs</code> から動画を <code>fframes::cli</code>（feature <code>cli</code>）に渡すと、どの動画にも同じコマンドが付きます。<code>cargo fframes new</code> で作ったプロジェクトは最初からこの形です。エージェントはここで出る PNG と数値を読んで、自分の作った動画を確かめます。</p>
+<div class="ve-code-block"><pre><code>fn main() -&gt; std::process::ExitCode {
+    let media = MyVideoMedia::prepare().expect("media");
+    let video = MyVideo { media: &amp;media, title: "World" };
+    cli::new(&amp;video, RenderOptions { media: Some(&amp;media), ..Default::default() })
+        .backend(SkiaFFramesRenderer::new_metal(&amp;gpu, SkiaPipelineConfig::default())?)  // 任意
+        .preview(fframes_native_player::cli_preview)                                     // 任意
+        .run()
+}</code></pre></div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>コマンド</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>timeline</code></td><td>サイズ、fps、シーンごとのフレームと秒の範囲、音声トラック</td></tr>
+<tr><td><code>inspect [--pops]</code></td><td>0.25 秒ごとと各シーンの最初・最後のフレームで、欠けた画像・フォント・グリフ、画面外にはみ出した文字、不正な SVG、変換の NaN、panic を報告する。エラーがあれば終了コード 2。<code>--pops</code> は全フレームを小さく描き、1 フレームで急に出たり消えたりする部分を警告する</td></tr>
+<tr><td><code>strip</code></td><td>等間隔のフレームを並べたラベル付きの 1 枚画像（コンタクトシート）</td></tr>
+<tr><td><code>frame</code></td><td>指定フレームの原寸 PNG。<code>--crop</code> で一部を拡大、<code>--ids</code> で <code>id</code> 付き要素に枠と名前を付ける</td></tr>
+<tr><td><code>onion</code></td><td>複数フレームを重ねた 1 枚で、動きの軌跡・緩急・ずれを見る</td></tr>
+<tr><td><code>svg</code></td><td>そのフレームの最終的な SVG をテキストで出す</td></tr>
+<tr><td><code>preview</code></td><td>音声付きのリアルタイムウィンドウ（人が見るためのもの）</td></tr>
+<tr><td><code>render [--draft]</code></td><td>全体または範囲を書き出す。<code>--draft</code> は半分の解像度と最速のプリセット</td></tr>
+<tr><td><code>audio analyze</code> ・ <code>at</code> ・ <code>render</code></td><td>ラウドネス（LUFS）、トゥルーピーク、無音、波形画像。ある時刻に鳴っている音。ミックスの WAV</td></tr>
+</tbody>
+</table>
+</div>
+<p>時刻は <code>120</code>（フレーム）、<code>3.2s</code>、<code>1:05.5</code>、<code>50%</code>、<code>start</code> / <code>end</code> で指定できます。シーンは構造体名で <code>Intro</code>、<code>Intro@1.2s</code>、<code>Intro@end</code> のように書け、範囲は <code>a..b</code>（終端を含まない）です。共通フラグの <code>--json</code> は結果を標準出力に JSON で出し、進捗を標準エラーに分けます。<code>--renderer cpu|skia-cpu|gpu</code> でその回だけ描画バックエンドを替えられます。</p>
+</section>
+
+<section id="skill" aria-labelledby="skill-title">
+<h2 class="sec-head" id="skill-title">06 — エージェント用スキル fframes-video</h2>
+<p>リポジトリの <code>skills/fframes-video/</code> に、エージェントが fframes で動画を作るための <code>SKILL.md</code>（398 行）と、API・デザイン・音声・字幕・3D の参照ファイル 5 本があります。公式サイト fframes.studio はこれを Agent Skills の well-known インデックスとして配信しているため、リポジトリ全体（サンプルの素材を含む）を取得せずに入れられます。</p>
+<div class="ve-code-block"><pre><code>npx skills add https://fframes.studio</code></pre></div>
+<h3>作業に入る前の 3 つの規則</h3>
+<div class="card-grid three">
+<div class="ve-card"><h3>コードより先に計画する</h3><p>誰がどこで見るか、視聴者に残したい 1 点、雰囲気、手元の素材を決め、足りないものは利用者に聞きます。製品の事実、数値、引用は作らせません。音楽や声に合わせる動画では、先に音を決めてテンポで全体の時間を決めます。</p></div>
+<div class="ve-card"><h3>既定値だけの動画にしない</h3><p>テンプレートの配置や色の残り、拍ごとに画面全体を揺らす演出、全要素が同じ動き、止まったままのシーン、「Introducing」「Seamless」のような決まり文句を禁止しています。文字だけ替えれば別の製品にも使える動画なら、色ではなく発想を変えるよう求めます。</p></div>
+<div class="ve-card"><h3>動画は Rust のクレートと media/ だけ</h3><p>切り出し、つなぎ、速度変更、色調整を Python・シェル・ffmpeg のスクリプトで行うこと、書き出し後のファイルを加工することを禁止しています。fframes で表せない依頼は、外部ツールで回避せずに利用者に伝えます。</p></div>
+</div>
+<h3>確認の進め方</h3>
+<ol class="steps">
+<li><h3>雛形を作り、先にビルドを始める</h3><p><code>cargo fframes new my-video --format landscape --fps 30 --yes</code> で作り、初回のビルドは時間がかかるため、裏で <code>cargo build --release</code> を走らせながら動画を書きます。既定の描画バックエンドは Skia GPU（macOS は Metal、Linux と Windows は Vulkan）です。</p></li>
+<li><h3>構造と問題を数値で見る</h3><p><code>timeline</code> でシーンの長さと音声を確かめ、<code>inspect</code> の指摘をすべて直します。</p></li>
+<li><h3>画像で見る</h3><p><code>strip</code> で流れを、<code>frame --crop</code> で細部を、<code>onion</code> で動きの軌跡を見ます。「良く見える」と言う前に必ず PNG を開くよう定めています。</p></li>
+<li><h3>人にはプレビューを渡す</h3><p>変更のたびに書き出し直さず、変更箇所の少し前の秒から始まる <code>preview</code> のコマンドを示し、起動を申し出ます。最終の書き出しは利用者が求めたときだけです。</p></li>
+<li><h3>仕上げの確認</h3><p><code>inspect --fail-on warning</code>、全シーンの strip、<code>audio analyze</code>（Web 動画は統合ラウドネス約 −14 LUFS、トゥルーピーク −1 dBTP 未満が目安）、書き出し後の <code>ffprobe</code> による解像度・フレーム数・音声の確認です。</p></li>
+</ol>
+<div class="ve-callout"><strong>テストは書かせない：</strong>スキルは、単体テスト、スナップショットテスト、画像の回帰テストを作らないよう明記しています。動画の確認は <code>inspect</code>、フレーム画像、コンタクトシート、音声の測定、プレビューで行う方針です。これはスキルを使って動画を作る場合の規則で、fframes 本体の開発では <code>just test</code> や e2e の画像回帰テストを使います。</div>
+<p>デザインの目安も数値で書かれています。1920×1080 では見出し 96〜140 px、本文 44〜60 px、1 行 8 語・1 枚 3 行まで。要素は 300〜600 ms で入り、200〜300 ms で出て、関連する要素は 60〜120 ms ずつずらします。動きが止まってから 1〜2 秒の読む時間を取ります。</p>
+</section>
+
+<section id="bench" aria-labelledby="bench-title">
+<h2 class="sec-head" id="bench-title">07 — Remotion との比較：README の「30 倍以上」の根拠</h2>
+<p><code>render-bench/vs-remotion</code> に測定用のスクリプトと生データがあります。同じアニメーションの計算で、99,000 個の重なった円と 1,000 個の変化する数字を 20 枚のパネルに描き、1000×1000 の viewBox を 3840×2160 に引き伸ばします。300 フレーム（10 秒）の H.264 MP4 を 1 本書き出すまでの時間で、ビルド、ブラウザの起動、バンドル、3 フレームのウォームアップは含みません。</p>
+<div class="graph-example" role="img" aria-label="完全な MP4 を書き出すまでの時間。fframes と Skia GPU が 4.074 秒、fframes CPU が 69.740 秒、Remotion と FFmpeg が 109.227 秒、Remotion と MediaBunny が 121.132 秒。">
+<div class="bar-row"><span>fframes ＋ Skia GPU</span><div class="bar-track"><div class="bar-fill fast" style="width: 3.4%"></div></div><span class="bar-val">4.074 s</span></div>
+<div class="bar-row"><span>fframes CPU（tiny-skia）</span><div class="bar-track"><div class="bar-fill" style="width: 57.6%"></div></div><span class="bar-val">69.740 s</span></div>
+<div class="bar-row"><span>Remotion ＋ FFmpeg（18 タブ）</span><div class="bar-track"><div class="bar-fill" style="width: 90.2%"></div></div><span class="bar-val">109.227 s</span></div>
+<div class="bar-row"><span>Remotion ＋ MediaBunny</span><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div><span class="bar-val">121.132 s</span></div>
+<figcaption>短いほど速い。<code>render-bench/vs-remotion/README.md</code> の表をもとに作図。</figcaption>
+</div>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>パイプライン</th><th class="r">MP4 書き出し</th><th class="r">Skia GPU との比</th><th>測定機</th></tr></thead>
+<tbody>
+<tr><td>fframes ＋ Skia GPU</td><td class="r">4.074 s</td><td class="r">—</td><td>M4 Max（fast shapes、usvgr 0.46.1）</td></tr>
+<tr><td>fframes CPU（tiny-skia）</td><td class="r">69.740 s</td><td class="r">17.12×</td><td>M5 Max</td></tr>
+<tr><td>Remotion ＋ FFmpeg（18 タブ）</td><td class="r">109.227 s</td><td class="r">26.81×</td><td>M5 Max</td></tr>
+<tr><td>Remotion ＋ MediaBunny</td><td class="r">121.132 s</td><td class="r">29.73×</td><td>M5 Max</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-callout"><strong>読むときの前提：</strong>各 1 回の測定です。Skia GPU だけ M4 Max で測られ、他は M5 Max です（README は、M4 Max で全部を測ると比はさらに大きくなると補足しています）。README 自身が「SVG の重ね描きの負荷試験であり、Remotion の動画全般についての主張ではない」と書いています。ビットレートを揃えても画質が揃うとは限らない点、8 タブの FFmpeg の方が速かった（98.759 s）点も記載されています。README トップの「30 倍以上」は、この表の 26.81〜29.73 倍とは一致しません。</div>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">08 — 導入：エージェントなしで始める場合</h2>
+<div class="ve-code-block"><pre><code># 雛形を作ってプレビューする
+cargo install --locked cargo-fframes
+cargo fframes new my-video
+cd my-video &amp;&amp; cargo run --release -- preview
+
+# このリポジトリのサンプルを見る（just が必要）
+just preview hello-world
+just preview teej-podcast --software-decode</code></pre></div>
+<p><code>cargo fframes new</code> は <code>--template single-scene|multi-scene</code>、<code>--format landscape|portrait|square|uhd</code>、<code>--fps</code>、<code>--title</code>、<code>--backend</code> を受け付けます。<code>multi-scene</code> は <code>landscape</code> と <code>uhd</code> だけです。macOS と Linux（arm64・x86_64）では初回ビルドで Skia と FFmpeg のビルド済みライブラリを取得し、速い環境で 1 分弱かかります。それ以外の環境や組み合わせではソースからビルドし、最大 20 分ほどかかります。</p>
+<h3>必要なもの</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>OS</th><th>準備</th></tr></thead>
+<tbody>
+<tr><td>共通</td><td>Rust。Web エディタを触る場合は Node.js</td></tr>
+<tr><td>macOS</td><td><code>brew install pkg-config ffmpeg x264 x265 opus nasm ninja</code></td></tr>
+<tr><td>Debian 系</td><td><code>sudo apt-get install -y yasm nasm ffmpeg libx264-dev libx265-dev libopus-dev libclang-dev clang ninja-build libvpx-dev libasound2-dev</code></td></tr>
+<tr><td>Arch 系</td><td><code>sudo pacman -S ninja yasm nasm ffmpeg x264 x265 opus clang</code>（Nix は <code>nix-shell</code>）</td></tr>
+<tr><td>Windows</td><td>FFmpeg 9.0 の共有ビルド（BtbN/FFmpeg-Builds など）を展開して <code>FFMPEG_DIR</code> に指定し、LLVM を入れて <code>LIBCLANG_PATH</code> を設定する。コーデックの feature は付けない</td></tr>
+</tbody>
+</table>
+</div>
+<h3>主な Cargo feature（<code>fframes</code> クレート）</h3>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>feature</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>cpu_renderer</code>（既定）</td><td>tiny-skia による CPU 描画</td></tr>
+<tr><td><code>cli</code></td><td>05 節のコマンドライン</td></tr>
+<tr><td><code>captions</code> ・ <code>lottie</code> ・ <code>3d</code> ・ <code>wgpu</code></td><td>字幕描画、Lottie、3D、wgpu のテクスチャ合成</td></tr>
+<tr><td><code>h264</code> ・ <code>h265</code> ・ <code>aac</code> ・ <code>mp3lame</code> ・ <code>opus</code> ・ <code>vpx</code></td><td>コーデック。FFmpeg のビルドに組み込まれる</td></tr>
+<tr><td><code>videotoolbox</code> ・ <code>vaapi</code> ・ <code>nvidia</code> ・ <code>qsv</code> ・ <code>vulkan</code> ・ <code>mediacodec</code></td><td>ハードウェアによる符号化・復号</td></tr>
+<tr><td><code>libav-agree-gpl</code> ・ <code>-nonfree</code> ・ <code>-version3</code></td><td>GPL などのライセンス条件を持つコーデックを使うときの同意</td></tr>
+<tr><td><code>build-portable</code></td><td>ソースからの FFmpeg ビルドで <code>-march=native</code> を付けない。キャッシュしたビルドを別の CPU で動かす場合に使う</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">09 — 注意点</h2>
+<ul>
+<li><strong>Rust と FFmpeg のビルド環境が要る：</strong>動画 1 本が Rust のクレートで、FFmpeg の libav を静的にリンクします。ビルド済みライブラリがない環境ではソースからのビルドに最大 20 分ほどかかり、<code>nasm</code>、<code>pkg-config</code>、コーデックの開発パッケージがないと失敗します。</li>
+<li><strong>コーデックのライセンス：</strong>x264 などを使う場合は <code>libav-agree-gpl</code> のような同意用の feature が必要です。書き出した動画や配布するバイナリのライセンス条件は利用者が確認する必要があります。fframes 自体は MIT です。</li>
+<li><strong>ビルド済みキャッシュと CPU の違い：</strong><code>build-portable</code> を付けずにソースからビルドした FFmpeg は <code>-march=native</code> を使うため、キャッシュを別の CPU のマシンで使うと <code>SIGILL</code> で落ちることがあると README に書かれています。</li>
+<li><strong>GPU の有無で使える機能が変わる：</strong>リアルタイムプレビューとシェーダは Skia バックエンドが前提です。<code>--backend cpu</code> は Skia が要らない代わりに、プレビューウィンドウがなく、書き出しも遅くなります。</li>
+<li><strong>速度の数値は作者の 1 回の測定：</strong>比較対象の条件や測定機の違いは 07 節のとおりです。自分の動画で同じ差が出るとは限りません。</li>
+<li><strong>Web エディタには制約がある：</strong>WebAssembly 上ではシステムフォントを測れず、映像は WebCodecs で復号するため、文字計測のヘルパーが <code>None</code> を返したり、映像フレームが代わりの画像になったりします。スキルも、確認には CLI、視聴には <code>preview</code> を使うよう指示しています。</li>
+<li><strong>macOS 27 / Xcode 27 での既知の問題：</strong>Skia をソースからビルドする場合の bindgen の不具合と、古い Rust でリンクした proc macro が読み込めない問題が、スキルのトラブルシューティングに回避策付きで載っています。</li>
+<li><strong>スキルの禁止事項は強い既定値：</strong>外部スクリプトでの加工禁止やテスト作成禁止は、動画の内容をクレートに集約するための方針です。既存の動画制作の流れに組み込む場合は、依頼側で例外を指示する必要があります。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">10 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/dmtrKovalenko/fframes">dmtrKovalenko/fframes</a> — README.md、AGENTS.md、Cargo.toml、LICENSE.txt</li>
+<li><code>skills/fframes-video/SKILL.md</code>、<code>scripts/build-skills-index.mjs</code></li>
+<li><code>fframes/Cargo.toml</code>（feature 一覧）、<code>fframes/src/renderer/scheduler.rs</code>、<code>segment_writer.rs</code></li>
+<li><code>render-bench/vs-remotion/README.md</code></li>
+<li><a href="https://fframes.studio">fframes.studio</a>、<a href="https://crates.io/crates/fframes">crates.io/crates/fframes</a>、<a href="https://docs.rs/fframes">docs.rs/fframes</a>、<a href="https://github.com/dmtrKovalenko/svgr">dmtrKovalenko/svgr</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-03 · ソース: <a href="https://github.com/dmtrKovalenko/fframes/tree/cda70a44d97bf8a99ba7fbaaa1eb60db27ea57f8">cda70a4</a>（2026-12-02、v1.4.1 以降の main）。原文は英語で、本ページの引用・要約は日本語訳です。ビルドや書き出しは実行しておらず、ソースと文書の記述にもとづきます。速度の数値はすべてリポジトリに記載された作者の測定値です。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
