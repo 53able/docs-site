@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freehand — 判断をモデルに任せる、bash ひとつのエージェントハーネス</title>
+  <meta name="description" content="microsoft/FreeHand の解説。約 200 語の実行環境の説明、bash ツール 1 つ、モデル自身が編集する transcript.json だけでコーディングエージェントを動かすハーネス。ループの仕組み、モデルに渡る情報、コマンド、ターミナル・ブラウザ・デスクトップの画面、拡張の仕方、ベンチマーク結果、サンドボックスがない前提でのセキュリティ。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Freehand — 判断をモデルに任せる、bash ひとつのエージェントハーネス">
+  <meta property="og:description" content="microsoft/FreeHand の解説。約 200 語の実行環境の説明、bash ツール 1 つ、モデル自身が編集する transcript.json だけでコーディングエージェントを動かすハーネス。ループの仕組み、モデルに渡る情報、コマンド、ターミナル・ブラウザ・デスクトップの画面、拡張の仕方、ベンチマーク結果、サンドボックスがない前提でのセキュリティ。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/freehand.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Freehand — 判断をモデルに任せる、bash ひとつのエージェントハーネス">
+  <meta name="twitter:description" content="microsoft/FreeHand の解説。約 200 語の実行環境の説明、bash ツール 1 つ、モデル自身が編集する transcript.json だけでコーディングエージェントを動かすハーネス。ループの仕組み、モデルに渡る情報、コマンド、ターミナル・ブラウザ・デスクトップの画面、拡張の仕方、ベンチマーク結果、サンドボックスがない前提でのセキュリティ。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.5 0.1 195);
+      --chart-2: oklch(0.58 0.14 55);
+      --chart-3: oklch(0.38 0.08 200);
+      --chart-4: oklch(0.7 0.09 120);
+      --chart-5: oklch(0.58 0.17 25);
+      --code-bg: var(--muted);
+      --code-text: #0c4a4f;
+      --font-body: 'Anuphan', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Martian Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.1 190);
+        --chart-2: oklch(0.8 0.12 60);
+        --chart-3: oklch(0.9 0.06 190);
+        --chart-4: oklch(0.82 0.09 120);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #a8f0ea;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.8; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-5); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.5 0.1 195 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.1 190 / 0.08) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.75rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.2rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .7rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child { margin-bottom: 0; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.edit { stroke: var(--chart-2); stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 11px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.edit { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-table-wrap td.win { font-weight: 600; color: var(--chart-1); }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .quote-block { border-left: 3px solid var(--chart-1); padding: .25rem 0 .25rem 1rem; margin: 1rem 0; }
+    .quote-block p { font-size: .9rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Freehand</div>
+<a href="#overview">概要</a>
+<a href="#idea">設計方針</a>
+<a href="#loop">ループの仕組み</a>
+<a href="#model-view">モデルに渡る情報</a>
+<a href="#start">導入とコマンド</a>
+<a href="#ui">画面</a>
+<a href="#providers">モデルとプロバイダー</a>
+<a href="#extend">拡張</a>
+<a href="#results">ベンチマーク結果</a>
+<a href="#security">セキュリティ</a>
+<a href="#contrib">開発の規則</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Freehand</h1>
+<p class="subtitle">microsoft/FreeHand · v0.1.0（2026-12-02 時点の main）· Python 3.10+（ランタイム部は 3.9 互換の標準ライブラリのみ）· MIT · Alpha</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 概要</h2>
+<div class="ve-card ve-card--hero">
+  <div class="eyebrow">AGENT HARNESS · MICROSOFT RESEARCH · AGENTOPT SERIES</div>
+  <p class="hero-title">シェルと、自分で編集できる記憶と、使用量のメーター。モデルに渡すのはこの 3 つだけ。</p>
+  <p>Freehand はコーディングエージェントのハーネス（モデルを呼び、ツールを実行し、結果を戻すループ）です。システムプロンプトは約 200 語の実行環境の説明だけで、作業の進め方の規則は書きません。ツールは <code>bash</code> 1 つで、タイムアウトもモデルが決めます。会話履歴は <code>transcript.json</code> というファイルに置かれ、モデルがそれを書き換えると次の呼び出しから書き換えた内容が送られます。</p>
+  <p>Codex・Claude Code・Gemini CLI など既存ハーネスとの比較では、5 つのベンチマーク・3 つのモデル系列の全 11 設定で最高スコアかつ最低コストだったと README と論文（arXiv:2612.02442）は報告しています。一方で、下位モデルでは各社純正のハーネスのほうが高得点でした。</p>
+</div>
+<div class="kpi-row">
+  <div class="ve-kpi-card"><div class="ve-kpi-card__value">≈200</div><div class="ve-kpi-card__label">システムプロンプトの語数（7 行）</div></div>
+  <div class="ve-kpi-card"><div class="ve-kpi-card__value">1</div><div class="ve-kpi-card__label">モデルに渡すツール（bash）</div></div>
+  <div class="ve-kpi-card"><div class="ve-kpi-card__value">≈0.35K</div><div class="ve-kpi-card__label">作業開始時にモデルが見るトークン</div></div>
+  <div class="ve-kpi-card"><div class="ve-kpi-card__value">11/11</div><div class="ve-kpi-card__label">最高スコアかつ最低コストだった設定</div></div>
+</div>
+<div class="ve-callout warn"><strong>サンドボックスも承認プロンプトもありません。</strong>モデルが実行するコマンドは利用者の権限でそのまま動きます。信頼できないコードを扱うときはコンテナか VM の中で動かします（<a href="#security">セキュリティ</a>）。</div>
+</section>
+
+<section id="idea" aria-labelledby="idea-title">
+<h2 class="sec-head" id="idea-title">02 — 設計方針</h2>
+<p>README は Rich Sutton の「The Bitter Lesson」（人が組み込んだ知識は最初は役立つが、やがて汎用的な手法に追い越される）を引き、既存ハーネスの作り込みを次のように位置づけます。弱いモデルには支えになるが、最先端モデルには檻になる。そこで Freehand は、作業を見る前に決めてしまう判断をすべてモデル側に移しています。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>判断</th><th>一般的なハーネス</th><th>Freehand</th></tr></thead>
+<tbody>
+<tr><td>どう取り組むか（戦略）</td><td>長いシステムプロンプトに規則・ワークフロー・リマインダー</td><td>規則のない、記述だけの実行環境プロンプト</td></tr>
+<tr><td>どのツールを使うか（実行）</td><td>事前に設計された数十個のツール</td><td><code>bash</code> 1 つ。必要な道具はモデルがそこから組み立てる</td></tr>
+<tr><td>コマンドをどれだけ待つか（実行）</td><td>固定のタイムアウトとポーリング間隔</td><td>コマンドごとにモデルがタイムアウトを指定し、長い処理は切り離して実行できる</td></tr>
+<tr><td>何を文脈に残すか（記憶）</td><td>決まった閾値での自動要約（コンパクション）</td><td>実行中にモデルが自分の文脈を編集する</td></tr>
+</tbody>
+</table>
+</div>
+<p>モデル側を小さく保つ一方、人間側の画面は揃えています。ターミナル、ブラウザ（<code>freehand web</code>）、デスクトップアプリ（ベータ）があり、ストリーミング表示、割り込み、セッション再開、ターンごとの取り消し、モデル切り替え、コストと文脈量の表示、HTML 書き出しを備えます。</p>
+</section>
+
+<section id="loop" aria-labelledby="loop-title">
+<h2 class="sec-head" id="loop-title">03 — ループの仕組み</h2>
+<p>ランタイム（<code>src/freehand/runtime/agent.py</code>）は ReAct 形式のループ 1 本です。会話をモデルに送り、呼ばれたツールを実行して結果を追記し、ターンの終わりに使用量の 1 行を足します。モデルが自分で <code>transcript.json</code> を書き換えていれば、次の呼び出しの前にそれを読み込みます。</p>
+<figure class="graph-example" aria-labelledby="loop-cap">
+<svg viewBox="0 0 860 330" role="img" aria-label="モデル、bash ツール、transcript.json、ステータス行の関係">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none"/></marker>
+    <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none"/></marker>
+  </defs>
+  <rect class="fix" x="30" y="40" width="200" height="92" rx="10"/>
+  <text x="130" y="78" text-anchor="middle" font-weight="600">モデル</text>
+  <text x="130" y="102" text-anchor="middle" class="small">次に何をするかを決める</text>
+  <rect x="330" y="40" width="200" height="92" rx="10"/>
+  <text x="430" y="78" text-anchor="middle" font-weight="600">bash ツール</text>
+  <text x="430" y="102" text-anchor="middle" class="mono">command, timeout_s</text>
+  <rect x="630" y="40" width="200" height="92" rx="10"/>
+  <text x="730" y="78" text-anchor="middle" font-weight="600">結果を追記</text>
+  <text x="730" y="102" text-anchor="middle" class="small">出力と終了コード</text>
+  <rect class="alt" x="330" y="200" width="200" height="92" rx="10"/>
+  <text x="430" y="238" text-anchor="middle" font-weight="600">transcript.json</text>
+  <text x="430" y="262" text-anchor="middle" class="small">毎ターン書き出す会話</text>
+  <rect class="dash" x="630" y="200" width="200" height="92" rx="10"/>
+  <text x="730" y="232" text-anchor="middle" font-weight="600">ステータス行</text>
+  <text x="730" y="254" text-anchor="middle" class="small">文脈量・トークン・</text>
+  <text x="730" y="272" text-anchor="middle" class="small">コスト・経過時間</text>
+  <path d="M230 86 L325 86" marker-end="url(#ah)"/>
+  <text x="278" y="76" text-anchor="middle" class="edge-label">呼ぶ</text>
+  <path d="M530 86 L625 86" marker-end="url(#ah)"/>
+  <path d="M730 132 L730 195" marker-end="url(#ah)"/>
+  <text x="742" y="168" class="edge-label">ターン末</text>
+  <path d="M630 246 L535 246" marker-end="url(#ah)"/>
+  <path d="M330 246 L130 246 L130 137" marker-end="url(#ah)"/>
+  <text x="230" y="236" text-anchor="middle" class="edge-label">次の呼び出しで送る</text>
+  <path class="edit" d="M200 132 C 220 190, 280 210, 325 222" marker-end="url(#ah2)"/>
+  <text x="190" y="172" text-anchor="end" class="edge-label edit">bash で編集</text>
+</svg>
+<figcaption id="loop-cap">モデルは bash で <code>transcript.json</code> を書き換えて文脈を削る・要約する・並べ替える。ファイルのハッシュが変わっていれば、次の呼び出し前に読み込み直す。API が拒否した場合は直前の正常版に戻し、エラーをモデルに伝える。</figcaption>
+</figure>
+
+<h3>セッションディレクトリ</h3>
+<p>1 回の実行は 1 つのディレクトリにまとまります。実行中に読み直されるのは <code>transcript.json</code> の編集だけです。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>パス</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>prompt.md</code></td><td>システムプロンプト。起動時に 1 回読む</td></tr>
+<tr><td><code>config.json</code></td><td>実行時の設定。起動時に 1 回読む</td></tr>
+<tr><td><code>task.md</code></td><td>タスク文（最初のユーザーメッセージ）</td></tr>
+<tr><td><code>transcript.json</code></td><td>モデルに送る入力項目。毎ターン書き直し、編集されていれば次の呼び出し前に差し替える</td></tr>
+<tr><td><code>log/</code></td><td><code>journal.jsonl</code>（呼び出し・ツール・通知のすべて）、<code>harness.log</code>、ツール出力の全文、<code>result.md</code></td></tr>
+<tr><td><code>.state/</code></td><td>カウンタやハッシュ、最後に API が受け付けた <code>transcript.last_good.json</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>送信したリクエストや文脈の編集をすべて記録する呼び出しトレースは、このディレクトリの外に置かれます。モデルが削った文脈をそこから拾い直せないようにするためです。</p>
+
+<h3>ランタイムを標準ライブラリだけで書く理由</h3>
+<p><code>src/freehand/runtime/</code> は Python 3.9 で import できる標準ライブラリのみのコードです。ベンチマークのタスクコンテナには system の <code>python3</code> しかないことがあり、ランタイムをそのままコピーして動かすためです。Anthropic SDK は Anthropic プロバイダーを使うときだけ読み込みます。</p>
+</section>
+
+<section id="model-view" aria-labelledby="model-view-title">
+<h2 class="sec-head" id="model-view-title">04 — モデルに渡る情報</h2>
+<h3>システムプロンプト（全文の日本語訳）</h3>
+<div class="quote-block">
+<p>あなたはコーディングエージェントです。最小限のフレームワークの中で動いています。この会話をあなたに送り、あなたが呼んだツールを実行し、その結果を追記するループが 1 つあるだけです。それ以外は何も決められていません。タスクへの取り組み方や文脈の使い方などは、すべてあなたが管理します。タスクの進め方は制限しません。目標はできるだけ効率よく正確にタスクを終えることで、最善を尽くしてください。</p>
+<p>ツール: bash。</p>
+<p>編集可能な文脈は <code>{transcript_path}</code> に保存されています。フレームワークは毎ターン後にこれを書き出します。編集して何でも削除・短縮・再構成できます。ファイルが変わっていれば、次に送られるのはあなたの版です。よい文脈管理は無駄を減らし、関係のない情報を文脈から除き、集中してよい仕事をする助けになります。画像を見るには、それを <code>{image_part}</code> として <code>{transcript_path}</code> に加えてください。次のターンで見えます。</p>
+<p>各ターンの後、フレームワークはターン番号、現在の文脈サイズ、ここまでのトークンとコスト、経過時間を 1 行追記します。タスクが終わったら、ツールを呼ばずに返答してください。その返答でタスクは終わるので、何を作り、どこにあるかを書いてください。</p>
+</div>
+
+<h3>ツール定義</h3>
+<p>説明文は「bash コマンドを実行し、stdout と stderr をまとめた出力と終了コードを返す。<code>timeout_s</code> 秒経つとプロセスグループごと終了する。動かし続けたい処理は <code>nohup CMD &gt; LOG 2&gt;&amp;1 &amp;</code> で切り離し、あとで LOG を読む」という内容です。</p>
+<div class="ve-code-block"><pre><code>{
+  "type": "function",
+  "name": "bash",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "command":   { "type": "string" },
+      "timeout_s": { "type": "integer", "description": "seconds before the command is killed" }
+    },
+    "required": ["command"]
+  }
+}</code></pre></div>
+<p>省略時のタイムアウトは <code>config.json</code> の <code>bash_timeout_s</code>（既定 120 秒）です。長すぎる出力は文脈上では中央を省略し、全文は <code>log/</code> に残します。</p>
+
+<h3>ターンごとのステータス行</h3>
+<div class="ve-code-block"><pre><code>[harness] turn 12 | context 48,210 / 400,000 tokens | total in 512,300 (cached 401,900) out 9,840 | $1.27 | 6.4 min elapsed</code></pre></div>
+<p>数値は書式を示すための例です。コンテキストウィンドウが分からないとき（ベンチマーク実行時など）は <code>/ 400,000</code> の部分が付きません。価格表にないモデルはコストを表示しません。</p>
+
+<h3>セッション開始時の最初のメッセージ</h3>
+<ul>
+<li>環境（作業ディレクトリ、OS、シェル、日付、git ルート）</li>
+<li>利用者自身の <code>~/.freehand/AGENTS.md</code></li>
+<li>リポジトリのルートから現在のディレクトリまでの <code>AGENTS.md</code>（無いディレクトリでは <code>CLAUDE.md</code>）。信頼済みフォルダのときだけ</li>
+<li>スキル 1 つにつき 1 行（名前・説明・パス）。本文はモデルが必要なときに自分で読む</li>
+<li>MCP サーバーがあれば、その名前と <code>freehand mcp tools</code> / <code>call</code> の使い方だけ</li>
+</ul>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">05 — 導入とコマンド</h2>
+<p>対応環境は macOS と Linux です（CLI とブラウザ画面は WSL2 上の Linux でも動く）。ネイティブ Windows は未対応です。</p>
+<ol class="steps">
+<li><h3>インストール</h3>
+<div class="ve-code-block"><pre><code># スクリプト（uv が無ければ入れ、Python 3.12 付きで Freehand を入れる）
+curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh
+
+# または PyPI（パッケージ名は freehand-ai、コマンド名は freehand）
+pip install freehand-ai
+uv tool install freehand-ai</code></pre></div>
+</li>
+<li><h3>サインイン</h3>
+<div class="ve-code-block"><pre><code>freehand login             # ChatGPT（Plus / Pro）で続ける
+freehand login openai      # OpenAI の API キーを保存
+freehand login anthropic   # Anthropic の API キーを保存
+freehand check             # 少量の実リクエストでサインインを確認</code></pre></div>
+</li>
+<li><h3>実行</h3>
+<div class="ve-code-block"><pre><code>cd your/project
+freehand                          # このディレクトリで対話セッション
+freehand -c                       # ここでの直前のセッションを続ける
+freehand -p "fix the failing test"   # ヘッドレス: 経過は stderr、最終要約は stdout
+freehand -p "..." --json          # ヘッドレスで 1 行 1 イベントの JSON
+git diff | freehand -p -          # タスクを標準入力から読む
+freehand web                      # 同じセッションをブラウザで開く</code></pre></div>
+</li>
+</ol>
+
+<h3>その他のコマンド</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>コマンド</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>freehand models</code></td><td>使えるモデルの一覧（<code>--sync</code> で models.dev からカタログを更新）</td></tr>
+<tr><td><code>freehand skills</code></td><td>このフォルダのセッションに伝わるスキル</td></tr>
+<tr><td><code>freehand mcp</code></td><td>MCP サーバーの一覧・追加・削除・ツール呼び出し</td></tr>
+<tr><td><code>freehand sessions</code></td><td>セッションの一覧、HTML への書き出し、削除</td></tr>
+<tr><td><code>freehand stats</code></td><td>直近 7 日のトークン使用量。Codex と Claude Code のローカルログと並べて表示</td></tr>
+<tr><td><code>freehand doctor</code></td><td>API を呼ばない環境とセキュリティの自己診断</td></tr>
+<tr><td><code>freehand gc</code></td><td><code>~/.freehand</code> の容量回収</td></tr>
+<tr><td><code>freehand update</code></td><td>インストールに使ったツールで更新</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>セッション中の主なスラッシュコマンド</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>コマンド</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>/model</code>, <code>/effort</code>, <code>/thinking</code></td><td>モデル（とプロバイダー）、推論量の切り替え</td></tr>
+<tr><td><code>/context</code></td><td>モデルが編集する transcript を <code>$EDITOR</code> で開く</td></tr>
+<tr><td><code>/undo</code>, <code>/diff</code></td><td>ターン単位のファイル復元と差分表示</td></tr>
+<tr><td><code>/init</code>, <code>/review</code></td><td>AGENTS.md を書かせる、未コミットの変更をレビューさせる</td></tr>
+<tr><td><code>/fork</code></td><td>このセッションの複製で続ける</td></tr>
+<tr><td><code>/export</code></td><td>セッションを単体の Web ページとして保存</td></tr>
+<tr><td><code>/status</code>, <code>/usage</code></td><td>モデル、認証情報、文脈量、トークン、MCP、スキル</td></tr>
+</tbody>
+</table>
+</div>
+<p>モデルが作業中に送ったメッセージは、次のステップ（実行中のコマンドの後）で届きます。OpenAI の GPT-6 系では Responses API の WebSocket モードを使い、書いている途中の応答に差し込みます（<code>response.steer</code>）。行頭 <code>!</code> で自分でコマンドを実行して出力をモデルに共有でき、<code>!!</code> は共有せずに実行します。</p>
+</section>
+
+<section id="ui" aria-labelledby="ui-title">
+<h2 class="sec-head" id="ui-title">06 — 画面</h2>
+<div class="card-grid three">
+  <div class="ve-card">
+    <div class="eyebrow">TERMINAL</div>
+    <h3>ターミナル</h3>
+    <p>prompt_toolkit と rich で作られた対話画面。連続したコマンドは「Read 2 files, ran 3 shell commands」のように 1 行にまとめ、モデルが文脈を編集したときも 1 行で示します。Ctrl-O で全出力を展開します。</p>
+  </div>
+  <div class="ve-card">
+    <div class="eyebrow">freehand web</div>
+    <h3>ブラウザ</h3>
+    <p>127.0.0.1 で待ち受け、起動時に表示されるアドレス中のトークンを持つリクエストだけに応答します。標準ライブラリとビルド不要のプレーン JavaScript で書かれ、依存はありません。</p>
+  </div>
+  <div class="ve-card">
+    <div class="eyebrow">DESKTOP · BETA</div>
+    <h3>デスクトップアプリ</h3>
+    <p>ブラウザ画面を包む Electron アプリで、エージェントのコードは持ちません。セッションと設定はターミナルと共有し、一方で始めた会話をもう一方で続けられます。</p>
+  </div>
+</div>
+<h3>ワークベンチ（ブラウザ・デスクトップ）</h3>
+<p>会話の横に Changes・Files・Git・Preview のサイドパネルと、下部のターミナル（Cmd/Ctrl-J）を置きます。ブランチの切り替え、<code>~/.freehand/worktrees/</code> への worktree 作成、マージ、<code>gh</code> があればプルリクエスト作成もここから行えます。どのパネルも人間向けで、モデルのツールやプロンプトには何も足しません。</p>
+<p>デスクトップ版は GitHub Releases に未署名のプレビュー（macOS Apple Silicon の <code>.dmg</code> / <code>.zip</code>、Linux の <code>.AppImage</code>）があります。macOS では Applications に移したあと <code>xattr -cr /Applications/Freehand.app</code> で隔離属性を外してから開きます。ソースからは <code>desktop/</code> で <code>npm install</code> と <code>npm run app</code>（Node 22.12 以降）でビルドします。</p>
+</section>
+
+<section id="providers" aria-labelledby="providers-title">
+<h2 class="sec-head" id="providers-title">07 — モデルとプロバイダー</h2>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>プロバイダー</th><th>指定</th><th>認証</th></tr></thead>
+<tbody>
+<tr><td>OpenAI Responses（既定）</td><td>なし</td><td><code>freehand login</code>（ChatGPT プラン）、<code>freehand login openai</code>、<code>OPENAI_API_KEY</code></td></tr>
+<tr><td>Anthropic Messages</td><td><code>--provider anthropic</code></td><td><code>freehand login anthropic</code>、<code>ANTHROPIC_API_KEY</code>。Claude のサブスクリプションは使えない</td></tr>
+<tr><td>OpenAI 互換 Chat Completions</td><td><code>--provider openai-chat --api-base &lt;url&gt; --api-key-env &lt;VAR&gt;</code></td><td>指定した環境変数。OpenRouter・Gemini・DeepSeek・Kimi・Qwen・Z.ai・MiniMax・xAI・Groq・Mistral のプリセットあり</td></tr>
+<tr><td>LiteLLM などのゲートウェイ</td><td><code>docs/gateway.md</code> 参照</td><td>GPT・Claude・Gemini を 1 つのキーで</td></tr>
+</tbody>
+</table>
+</div>
+<p>ChatGPT サインイン時のコスト表示は、同じトークンを API 価格で使った場合の金額で、実際の請求額ではありません。価格は <code>runtime/agent.py</code> の組み込み表（読み取った日付付き）から計算し、古い場合はセッションの <code>config.json</code> の <code>pricing_per_token</code> で上書きします。</p>
+<div class="ve-callout"><strong>推奨は最先端モデル。</strong>ドキュメントは GPT-6-astra、Claude Opus 5.5、Gemini 4 Carbon を挙げています。GPT-6 Sol、Claude Sonnet 5.5、DeepSeek V4.1 Flash のような下位モデルでは、各社純正ハーネスのほうがスコアが高かったと明記しています。</div>
+</section>
+
+<section id="extend" aria-labelledby="extend-title">
+<h2 class="sec-head" id="extend-title">08 — 拡張</h2>
+<p>拡張しても、モデルに渡るツールは <code>bash</code> 1 つのままです。どの仕組みも「最初のメッセージに 1 行足す」か「人間側の操作を増やす」だけで、モデルの判断を代行しません。</p>
+<div class="card-grid">
+  <div class="ve-card">
+    <h3>スキル</h3>
+    <p><a href="https://agentskills.io">Agent Skills</a> 形式（<code>SKILL.md</code> に name と description）。<code>~/.freehand/skills/</code> と、信頼済みフォルダでは <code>.agents/skills/</code>・<code>.freehand/skills/</code> を探します。モデルには名前・説明・パスだけを伝え、本文はタスクに合うときにモデルが自分で読みます。<code>/スキル名</code> で使用を促せます。</p>
+  </div>
+  <div class="ve-card">
+    <h3>自作コマンド</h3>
+    <p><code>~/.freehand/commands/fix-issue.md</code> を置くと <code>/fix-issue 42</code> で本文を送れます。<code>$ARGUMENTS</code> に引数が入ります。入力したメッセージと同じ扱いです。</p>
+  </div>
+  <div class="ve-card">
+    <h3>MCP サーバー</h3>
+    <p>MCP のツールをモデルのツールに変換しません。モデルは <code>freehand mcp tools &lt;server&gt;</code> で一覧を見て、<code>freehand mcp call &lt;server&gt; &lt;tool&gt; '{...}'</code> を bash から実行します。ツール説明は、モデルが一覧を取るまで文脈に入りません。サーバーは呼び出しごとに起動し、リポジトリからは追加できません。</p>
+  </div>
+  <div class="ve-card">
+    <h3>フック</h3>
+    <p><code>~/.freehand/config.json</code> の <code>hooks</code> に <code>on_session_start</code>・<code>pre_bash</code>・<code>post_bash</code>・<code>post_turn</code> を書けます。<code>pre_bash</code> が 0 以外で終わるとそのコマンドは実行されません。「<code>git push</code> は禁止」のような自分の方針はここに置きます。</p>
+  </div>
+</div>
+<div class="ve-code-block"><pre><code>freehand mcp add files -- npx -y @modelcontextprotocol/server-filesystem ~/notes
+freehand mcp add docs --url https://example.com/mcp --header 'Authorization=Bearer ${DOCS_TOKEN}'
+freehand mcp tools files
+freehand mcp call files read_file '{"path": "todo.md"}'</code></pre></div>
+<p>自動の文脈要約（固定閾値のコンパクション）は既定で無効です。ブラウザ・デスクトップの Settings → Context で有効にできますが、既定ではモデルが transcript を編集して文脈を管理します。</p>
+</section>
+
+<section id="results" aria-labelledby="results-title">
+<h2 class="sec-head" id="results-title">09 — ベンチマーク結果</h2>
+<p>README に載っている、各社純正ハーネスとの比較です（スコア · 1 タスクあたりのコスト）。全 11 設定で Freehand のスコアが高くコストが低い結果でした。純正ハーネスに対して平均でスコア +5.1 ポイント、コスト 49% 減。同じマシンと API エンドポイントでの再実行では、他のハーネスは 17〜62% 長くかかったとしています。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>ベンチマーク</th><th>モデル</th><th>Freehand</th><th>純正ハーネス</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">Terminal-Bench 4</td><td>GPT-6-astra</td><td class="win">57.1% · $3.12</td><td>Codex 54.6% · $5.88</td></tr>
+<tr><td>Claude Opus 5.5</td><td class="win">61.9% · $3.38</td><td>Claude Code 54.9% · $4.91</td></tr>
+<tr><td>Gemini 4 Carbon</td><td class="win">57.1% · $8.76</td><td>Gemini CLI 49.5% · $13.72</td></tr>
+<tr><td rowspan="2">Terminal-Bench Science</td><td>GPT-6-astra</td><td class="win">63.8% · $7.71</td><td>Codex 58.1% · $12.99</td></tr>
+<tr><td>Claude Opus 5.5</td><td class="win">55.2% · $8.16</td><td>Claude Code 54.3% · $12.86</td></tr>
+<tr><td rowspan="2">Agents' Last Exam</td><td>GPT-6-astra</td><td class="win">67.5% · $1.92</td><td>Codex 63.6% · $4.45</td></tr>
+<tr><td>Claude Opus 5.5</td><td class="win">66.5% · $1.16</td><td>Claude Code 62.2% · $2.29</td></tr>
+<tr><td rowspan="2">OSWorld 2.1</td><td>GPT-6-astra</td><td class="win">76.2% · $3.96</td><td>Codex 68.3% · $14.94</td></tr>
+<tr><td>Claude Opus 5.5</td><td class="win">80.1% · $2.09</td><td>Claude Code 74.9% · $7.49</td></tr>
+<tr><td rowspan="2">AutomationBench</td><td>GPT-6-astra</td><td class="win">49.5% · $0.56</td><td>Codex 44.8% · $0.89</td></tr>
+<tr><td>Claude Opus 5.5</td><td class="win">54.4% · $0.19</td><td>Claude Code 47.9% · $0.27</td></tr>
+</tbody>
+</table>
+</div>
+<h3>下位モデルでは順位が逆になる</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>Terminal-Bench 4 のモデル</th><th>Freehand</th><th>純正ハーネス</th></tr></thead>
+<tbody>
+<tr><td>GPT-6 Sol</td><td>29.2%</td><td class="win">Codex 34.9%</td></tr>
+<tr><td>Claude Sonnet 5.5</td><td>34.9%</td><td class="win">Claude Code 41.6%</td></tr>
+<tr><td>DeepSeek V4.1 Flash</td><td>23.8%</td><td class="win">DeepSeek Harness 28.9%</td></tr>
+</tbody>
+</table>
+</div>
+<p>ベンチマークは Harbor（ベンチマーク実行環境。Freehand の依存には含まれない）用アダプター <code>freehand.integrations.harbor:FreehandAgent</code> で走らせます。比較をそろえるため、アダプターはストリーミングなし・<code>prompt_cache_key</code> なし・API キー認証のみ・固定価格（入力 / キャッシュ入力 / 出力が 100 万トークンあたり $10 / $1 / $50）でステータス行のコストを計算します。</p>
+<div class="ve-callout"><strong>数値の扱い。</strong>上の値はすべてリポジトリの README と論文に記載された作者側の測定です。本ページでは再現していません。</div>
+</section>
+
+<section id="security" aria-labelledby="security-title">
+<h2 class="sec-head" id="security-title">10 — セキュリティ</h2>
+<p>境界は Freehand の内側ではなく外側に引く設計です。内側の判断はすべてモデルが行います。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>項目</th><th>挙動</th></tr></thead>
+<tbody>
+<tr><td>コマンドの権限</td><td>利用者として実行。ファイル、ネットワーク、SSH 鍵・git・クラウド CLI の認証情報をそのまま使える。ターミナル・ブラウザ・ヘッドレスのどれでも確認は出ない</td></tr>
+<tr><td>環境変数</td><td>API キーを含めて引き継ぐ。<code>shell_environment_policy</code> に <code>{"ignore_default_excludes": false}</code> を設定すると <code>*KEY*</code>・<code>*SECRET*</code>・<code>*TOKEN*</code> を除外</td></tr>
+<tr><td>フォルダの信頼</td><td>初回起動時に確認。信頼したフォルダでだけ <code>AGENTS.md</code> とプロジェクトのスキルを読み込む。コマンドの権限は制限しない</td></tr>
+<tr><td>プロンプトインジェクション</td><td>モデルは要求したファイルやコマンド出力をすべて読む。悪意あるファイルや Web ページに誘導されたモデルは、コマンドでできることを何でもできる</td></tr>
+<tr><td><code>/undo</code></td><td>作業ディレクトリのターンごとのスナップショットから復元。<code>.gitignore</code> 対象、1 MB 超のファイル、<code>node_modules</code> などの再生成可能なフォルダ、作業ディレクトリの外、ネットワーク送信、<code>git push</code> は戻らない</td></tr>
+<tr><td>ローカルファイル</td><td>認証情報は <code>~/.freehand/auth.json</code>（0600）。コマンドからは読める。セッションは平文で、コマンドが表示した秘密も含む</td></tr>
+<tr><td>外部通信</td><td>テレメトリなし。モデルの API と設定した MCP サーバー以外では、Web 画面でのファビコン取得（Google のサービス）、<code>freehand models --sync</code>、デスクトップ版の更新確認のみ</td></tr>
+</tbody>
+</table>
+</div>
+<p>信頼できないリポジトリやタスクは、<code>docs/container.md</code> の Dockerfile で作るコンテナの中で動かします。プロジェクトのフォルダだけをマウントし、Freehand のホーム（<code>FREEHAND_HOME</code>）は別ボリュームに置きます。ネットワークには出られるので、マウントしたフォルダの中身は外に送れます。またモデルが書いた <code>.git/hooks</code> や <code>.git/config</code> は、ホスト側で実行する前に確認が必要です。</p>
+</section>
+
+<section id="contrib" aria-labelledby="contrib-title">
+<h2 class="sec-head" id="contrib-title">11 — 開発の規則</h2>
+<p>リポジトリの <code>AGENTS.md</code> は、Freehand 自体をエージェントで開発するときの規則です。設計方針がそのまま規則になっています。</p>
+<ul>
+<li>モデルに見えるもの（<code>prompt.md</code>、ツール説明、ステータス行、ハーネスの通知、最初のメッセージの文脈ブロック）は、別の作業のついでに変えない。先に確認する。</li>
+<li>モデルの代わりに何かを決める機能を足さない。プランモード、TODO ツール、サブエージェントツール、自動コンパクション、承認プロンプトは追加しない。</li>
+<li>挙動の変更にはテストを付ける。テストから実際のモデル API を呼ばない（<code>fakes.py</code> と <code>fake_providers.py</code> で API を再現する）。</li>
+<li>バージョンは <code>src/freehand/__init__.py</code> の <code>__version__</code> と <code>runtime/agent.py</code> の <code>VERSION</code> の 2 か所で一致させる。</li>
+<li>認証情報やトークン、<code>auth.json</code> の中身をログ・transcript・テストフィクスチャに書かない。</li>
+</ul>
+<div class="ve-code-block"><pre><code>uv sync --extra dev
+uv run pyflakes src tests   # 何も出力されないこと
+uv run pytest -q            # オフラインで約 1 分</code></pre></div>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/microsoft/FreeHand">microsoft/FreeHand</a> — README.md、AGENTS.md、CHANGELOG.md、pyproject.toml</li>
+<li><code>docs/usage.md</code>、<code>docs/config.md</code>、<code>docs/security.md</code>、<code>docs/container.md</code>、<code>docs/benchmarks.md</code>、<code>docs/workbench.md</code></li>
+<li><code>src/freehand/prompt.md</code>、<code>src/freehand/runtime/agent.py</code>（ツール定義、transcript の読み込み、ステータス行）</li>
+<li><a href="https://microsoft.github.io/FreeHand/">プロジェクトページ</a>、<a href="https://arxiv.org/abs/2612.02442">論文 arXiv:2612.02442</a>（Freehand: The Bitter Lesson Comes to Agent Harnesses）、<a href="https://pypi.org/project/freehand-ai/">PyPI: freehand-ai</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-03 · ソース: <a href="https://github.com/microsoft/FreeHand/tree/bea8d8b">bea8d8b</a>（2026-12-02、v0.1.0 以降の main）。原文は英語で、本ページの引用・要約は日本語訳です。インストールや実行はしておらず、ソースと文書の記述にもとづきます。ベンチマークの数値はすべてリポジトリに記載された作者の測定値です。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
