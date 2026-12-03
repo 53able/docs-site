@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laravel for Go — Laravel の作法で書く Go のフルスタック Web フレームワークとアプリの雛形</title>
+  <meta name="description" content="laravel/go の解説。Laravel for Go（go.laravel.com v0.1.1、ベータ）で新規アプリを作ったときの雛形。起動とリクエストの流れ、bootstrap/app.go での明示的な登録、ディレクトリ構成、型付き入力と 7 つの動詞によるハンドラ、テスト、AGENTS.md と 7 つのエージェント用スキル、導入手順、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Laravel for Go — Laravel の作法で書く Go のフルスタック Web フレームワークとアプリの雛形">
+  <meta property="og:description" content="laravel/go の解説。Laravel for Go（go.laravel.com v0.1.1、ベータ）で新規アプリを作ったときの雛形。起動とリクエストの流れ、bootstrap/app.go での明示的な登録、ディレクトリ構成、型付き入力と 7 つの動詞によるハンドラ、テスト、AGENTS.md と 7 つのエージェント用スキル、導入手順、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/laravel-go.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Laravel for Go — Laravel の作法で書く Go のフルスタック Web フレームワークとアプリの雛形">
+  <meta name="twitter:description" content="laravel/go の解説。Laravel for Go（go.laravel.com v0.1.1、ベータ）で新規アプリを作ったときの雛形。起動とリクエストの流れ、bootstrap/app.go での明示的な登録、ディレクトリ構成、型付き入力と 7 つの動詞によるハンドラ、テスト、AGENTS.md と 7 つのエージェント用スキル、導入手順、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.58 0.21 29);
+      --chart-2: oklch(0.55 0.1 155);
+      --chart-3: oklch(0.45 0.17 29);
+      --chart-4: oklch(0.72 0.1 85);
+      --chart-5: oklch(0.6 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #8a1c14;
+      --font-body: 'Mukta', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Nanum Gothic Coding', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.72 0.17 28);
+        --chart-2: oklch(0.78 0.09 155);
+        --chart-3: oklch(0.85 0.09 30);
+        --chart-4: oklch(0.8 0.1 85);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #ffb4a8;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.58 0.21 29 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.72 0.17 28 / 0.08) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.2rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child { margin-bottom: 0; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .bar-row { display: grid; grid-template-columns: 13rem 1fr 5.5rem; gap: .75rem; align-items: center; margin: .5rem 0; font-size: .875rem; }
+    .bar-track { height: .9rem; background: var(--muted); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--chart-1); border-radius: 999px; }
+    .bar-fill.fast { background: var(--chart-2); }
+    .bar-val { font-family: var(--font-mono); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+      .bar-row { grid-template-columns: 1fr 4.5rem; }
+      .bar-row .bar-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Laravel for Go</div>
+<a href="#overview">概要</a>
+<a href="#lifecycle">起動とリクエストの流れ</a>
+<a href="#bootstrap">bootstrap/app.go</a>
+<a href="#layout">ディレクトリ構成</a>
+<a href="#handlers">ハンドラの書き方</a>
+<a href="#testing">テスト</a>
+<a href="#agents">エージェント向けの設定</a>
+<a href="#start">導入</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Laravel for Go</h1>
+<p class="subtitle">laravel/go · アプリケーションの雛形 · go.laravel.com v0.1.1（ベータ）· Go 1.27 · Inertia ＋ React ＋ TypeScript ＋ Tailwind · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — Laravel の作法を Go に移したフルスタックのフレームワークと、その新規アプリの雛形</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">GO · NET/HTTP · POSTGRESQL · INERTIA · REACT</span>
+<p class="hero-title"><strong>ルーティング、検証、ORM、マイグレーション、キュー、ワークフロー、ブロードキャストを 1 つの Go モジュールで揃え、laravel new で作られるアプリの形をこのリポジトリが決めている。</strong></p>
+<p>laravel/go は、Laravel for Go で新しくアプリを作ったときに配られる雛形（スケルトン）です。フレームワーク本体は別リポジトリ <a href="https://github.com/laravel/go-framework">laravel/go-framework</a> にあり、Go のモジュール名は <code>go.laravel.com</code> です。PHP の Laravel と同じく、雛形側がディレクトリの置き場所や命名を決め、フレームワーク側が機能を提供します。</p>
+<p>土台は Go 標準の <code>net/http</code> です。アプリ全体が <code>http.Handler</code> で、各リクエストは標準の <code>*http.Request</code> を埋め込んだ <code>web.Request</code> として届きます。グローバル変数に状態を持たず、アプリはリクエスト・ジョブ・コマンドの <code>context</code> に載って運ばれます。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">v0.1.1</div><div class="ve-kpi-card__label">雛形が要求する go.laravel.com（1.0 前のベータ）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1.27</div><div class="ve-kpi-card__label">必要な Go のバージョン</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">69</div><div class="ve-kpi-card__label">モジュールに同梱された Markdown のガイド</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">7</div><div class="ve-kpi-card__label">雛形に入っているエージェント用スキル</div></div>
+</div>
+<p>リポジトリの作成は 2026-11-10 で、2026-12-03 時点のコミットは 137 件、タグは v0.1.0 と v0.1.1 です。README が挙げる機能は、ルーティング、リクエストの検証、セッションとキャッシュの複数バックエンド、ORM、データベースに依存しないスキーマのマイグレーション、バックグラウンドのジョブ、並行タスク、耐障害性のあるワークフロー、リアルタイムのブロードキャスト、Inertia による画面との統合です。</p>
+</section>
+
+<section id="lifecycle" aria-labelledby="lifecycle-title">
+<h2 class="sec-head" id="lifecycle-title">02 — 起動とリクエストの流れ</h2>
+<p><code>main.go</code> は <code>laravel.Run(bootstrap.Options())</code> の 1 行だけです。<code>bootstrap.Options()</code> が返す <code>laravel.Options</code> にルート、ミドルウェア、マイグレーション、コマンドなどを並べ、<code>laravel.Run</code> がそれを組み立てます。テストも同じ Options からアプリを作ります。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 400" role="img" aria-labelledby="life-svg-title">
+<title id="life-svg-title">Laravel for Go の起動とリクエスト処理の流れ。main.go が bootstrap.Options を laravel.Run に渡す。起動時は設定の読み込み、パッケージの登録、アプリの登録、検査、services.New の順に進む。コマンド名がなければ serve を実行する。リクエストは HTTP カーネル、グローバルミドルウェア、ルータ、web または api のミドルウェアグループ、ルート固有のミドルウェア、ハンドラの順に通り、web.Response が逆順に戻る。</title>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect class="fix" x="10" y="20" width="200" height="80" rx="8"/>
+<text x="110" y="52" text-anchor="middle" class="mono">main.go</text>
+<text x="110" y="76" text-anchor="middle" class="small">laravel.Run(bootstrap.Options())</text>
+<rect x="270" y="10" width="680" height="100" rx="8"/>
+<text x="290" y="36" class="small">起動時（Run と tests.New で共通）</text>
+<rect class="alt" x="290" y="48" width="118" height="46" rx="6"/><text x="349" y="76" text-anchor="middle" class="small">1 設定と .env</text>
+<rect class="alt" x="420" y="48" width="118" height="46" rx="6"/><text x="479" y="76" text-anchor="middle" class="small">2 パッケージ登録</text>
+<rect class="alt" x="550" y="48" width="118" height="46" rx="6"/><text x="609" y="76" text-anchor="middle" class="small">3 アプリ登録</text>
+<rect class="alt" x="680" y="48" width="118" height="46" rx="6"/><text x="739" y="76" text-anchor="middle" class="small">4 構成の検査</text>
+<rect class="alt" x="810" y="48" width="126" height="46" rx="6"/><text x="873" y="76" text-anchor="middle" class="small">services.New</text>
+<path d="M210,60 L266,60" marker-end="url(#arr)"/>
+<rect x="10" y="170" width="160" height="70" rx="8"/>
+<text x="90" y="200" text-anchor="middle">HTTP カーネル</text>
+<text x="90" y="222" text-anchor="middle" class="small">request ID ・ /up 応答</text>
+<rect x="200" y="170" width="160" height="70" rx="8"/>
+<text x="280" y="200" text-anchor="middle">グローバル MW</text>
+<text x="280" y="222" text-anchor="middle" class="small">ヘッダ ・ CORS ・ trim</text>
+<rect x="390" y="170" width="160" height="70" rx="8"/>
+<text x="470" y="200" text-anchor="middle">ルータ</text>
+<text x="470" y="222" text-anchor="middle" class="small">405 ・ public/ ・ fallback</text>
+<rect x="580" y="170" width="170" height="70" rx="8"/>
+<text x="665" y="200" text-anchor="middle">web / api グループ</text>
+<text x="665" y="222" text-anchor="middle" class="small">セッション ・ CSRF ・ Inertia</text>
+<rect class="fix" x="790" y="170" width="160" height="70" rx="8"/>
+<text x="870" y="200" text-anchor="middle">ハンドラ</text>
+<text x="870" y="222" text-anchor="middle" class="mono">*web.Response</text>
+<path d="M170,205 L196,205" marker-end="url(#arr)"/>
+<path d="M360,205 L386,205" marker-end="url(#arr)"/>
+<path d="M550,205 L576,205" marker-end="url(#arr)"/>
+<path d="M750,205 L786,205" marker-end="url(#arr)"/>
+<path d="M610,110 L120,166" class="back" marker-end="url(#arr)"/>
+<text x="630" y="150" text-anchor="start" class="edge-label">コマンド名なしなら serve（127.0.0.1:8000）</text>
+<path class="back" d="M870,240 L870,300 L90,300 L90,244" marker-end="url(#arr)"/>
+<text x="480" y="292" text-anchor="middle" class="edge-label">応答はミドルウェアを逆順に戻る。web.Fail(err) や panic はエラー応答に変換</text>
+<rect x="10" y="330" width="940" height="56" rx="8" class="dash"/>
+<text x="480" y="354" text-anchor="middle" class="small">アプリは各リクエスト・ジョブ・コマンドの context に入る。グローバル変数に状態を持たないため、テストごとに別のアプリを作って並列に動かせる</text>
+<text x="480" y="374" text-anchor="middle" class="small">SIGTERM で新規接続を止め、SERVER_SHUTDOWN_TIMEOUT（既定 20 秒）まで処理中の要求とバックグラウンド処理を待つ</text>
+</svg>
+<figcaption>go.laravel.com v0.1.1 同梱の <code>lifecycle.md</code> と、雛形の <code>main.go</code>・<code>bootstrap/app.go</code> をもとに作図。</figcaption>
+</figure>
+<div class="card-grid">
+<div class="ve-card"><h3>構成の誤りは起動前にまとめて止める</h3><p>不正な環境変数や、同じリクエストに応える 2 つのルートのような誤りがあると、<code>laravel.Run</code> は問題をすべて列挙して、リクエストを受け付ける前に終了します。データベースへの接続は最初のクエリまで遅らせます。</p></div>
+<div class="ve-card"><h3>web と api でミドルウェアが違う</h3><p><code>routes/web.go</code> のルートは cookie の復号、セッション開始、CSRF 検査を通り、雛形はここにセッション認証と Inertia を足しています。<code>routes/api.go</code> の <code>api</code> グループは最初は空で、セッションも cookie もありません。</p></div>
+</div>
+</section>
+
+<section id="bootstrap" aria-labelledby="bootstrap-title">
+<h2 class="sec-head" id="bootstrap-title">03 — bootstrap/app.go：すべてを明示的に登録する</h2>
+<p>Laravel for Go はファイルを自動で探しません。ジョブは <code>jobs.All</code>、リスナーは <code>listeners.All</code>、コマンドは <code>commands.All</code>、マイグレーションは <code>migrations.All</code> に並べ、それを <code>bootstrap/app.go</code> の Options に渡します。雛形の Options は次のとおりです。</p>
+<div class="ve-code-block"><pre><code>func Options() laravel.Options {
+	return laravel.Options{
+		Routes: laravel.Routes{
+			Web:      routes.Web,
+			API:      routes.API,
+			Channels: routes.Channels,
+			Health:   "/up",
+		},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(inertia.Middleware{Share: share, ErrorPage: "Error"})
+		},
+		Views: resources.Views,
+
+		Drivers:    []db.Driver{postgres.Driver},
+		Migrations: migrations.All,
+		Schema:     schema.Dumps,
+		Seeders:    seeders.All,
+
+		Commands:  commands.All,
+		Schedule:  commands.Schedule,
+		Listeners: listeners.All,
+		Jobs:      jobs.All,
+
+		Services: laravel.BuildServices(services.New),
+	}
+}</code></pre></div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>フィールド</th><th>雛形での値と役割</th></tr></thead>
+<tbody>
+<tr><td><code>Routes</code></td><td>web・api・ブロードキャストのチャンネルのルート関数と、ミドルウェアより前に答えるヘルスチェック <code>/up</code></td></tr>
+<tr><td><code>Middleware</code></td><td><code>web</code> グループに <code>auth.Session[models.User]</code> と <code>inertia.Middleware</code> を追加。<code>share</code> がアプリ名とセッションの <code>status</code> を全ページの props に渡す</td></tr>
+<tr><td><code>Drivers</code></td><td>既定は <code>postgres.Driver</code>。<code>sqlite.Driver</code> や <code>mysql.Driver</code>（MariaDB も）に差し替えられる</td></tr>
+<tr><td><code>Migrations</code> ・ <code>Schema</code> ・ <code>Seeders</code></td><td>users・cache・jobs の 3 本のマイグレーション、スキーマのダンプ、テストユーザーを 1 人作るシーダー</td></tr>
+<tr><td><code>Commands</code> ・ <code>Schedule</code></td><td>名言を出す <code>inspire</code> コマンドと、それを毎時実行するスケジュール</td></tr>
+<tr><td><code>Listeners</code> ・ <code>Jobs</code></td><td><code>laravel.Listen(HandleExample)</code> で型付きイベントを受けるリスナー 1 つ。ジョブは空</td></tr>
+<tr><td><code>Services</code></td><td><code>services.New(env, app)</code> で 1 度だけ作り、<code>services.From(ctx)</code> で取り出すアプリ独自のサービス</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-callout"><strong>登録漏れは黙って何もしない：</strong>雛形のスキル <code>queues-and-workflows</code> は、リスナーを <code>listeners.All</code> に足し忘れると何も起きないと明記しています。<code>laravel make:job</code> や <code>laravel make:migration</code> は生成と同時に一覧へ追加しますが、手で書いた場合は自分で登録します。</div>
+</section>
+
+<section id="layout" aria-labelledby="layout-title">
+<h2 class="sec-head" id="layout-title">04 — ディレクトリ構成</h2>
+<p>Go のモジュール名はプロジェクト名にかかわらず常に <code>app</code> で、自分のパッケージは <code>app/models</code> のように import します。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>パス</th><th>中身</th></tr></thead>
+<tbody>
+<tr><td><code>main.go</code> ・ <code>bootstrap/app.go</code></td><td>入口と Options。ルート、ミドルウェア、DB ドライバ、マイグレーション、コマンド、スケジュール、リスナー、ジョブ、サービスをここで配線する</td></tr>
+<tr><td><code>routes/</code></td><td><code>web.go</code>（<code>/</code> と 404 の fallback）、<code>api.go</code>（<code>/version</code>）、<code>channels.go</code>（private チャンネルの認可）</td></tr>
+<tr><td><code>handlers/</code></td><td>リソースごとのパッケージ。雛形は <code>welcome.Show</code> だけ</td></tr>
+<tr><td><code>models/</code></td><td>埋め込みのない素の構造体。<code>User</code> と <code>CurrentUser(ctx)</code>。<code>Password</code> と <code>RememberToken</code> は <code>json:"-"</code></td></tr>
+<tr><td><code>services/</code></td><td><code>Services</code> 構造体と <code>New</code> ・ <code>From</code></td></tr>
+<tr><td><code>commands/</code> ・ <code>jobs/</code> ・ <code>events/</code> ・ <code>listeners/</code></td><td>コンソールコマンドとスケジュール、キューのジョブ、イベント型とリスナー</td></tr>
+<tr><td><code>database/</code></td><td>Go 関数で書くマイグレーション、ファクトリ、シーダー、スキーマのダンプ</td></tr>
+<tr><td><code>resources/</code></td><td><code>views/app.html</code>、<code>js/pages/</code> の Inertia ページ（<code>Welcome.tsx</code>、<code>Error.tsx</code>）、CSS。ウェルカム画面の地形は WebGPU のシェーダ（<code>terrain.wgsl</code>）で描く</td></tr>
+<tr><td><code>tests/</code></td><td><code>tests.New(t)</code> と、ウェルカム画面・API のフィーチャーテスト</td></tr>
+<tr><td><code>storage/</code> ・ <code>public/</code></td><td>ログ、フレームワークの一時ファイル、公開ファイル</td></tr>
+<tr><td><code>.air.toml</code> ・ <code>package.json</code></td><td>air による Go の再ビルドと再起動、<code>npm run dev</code> でサーバ・キューワーカー・Vite を並行起動</td></tr>
+</tbody>
+</table>
+</div>
+<p>マイグレーションも Go の関数です。<code>schema.Create</code> に Blueprint を渡す書き方は PHP 版とほぼ同じで、<code>session.CreateTable</code> のようなフレームワーク管理のテーブルは用意された関数を呼ぶだけです。マイグレーションは前進のみで、down 関数やロールバックのコマンドはありません。</p>
+<div class="ve-code-block"><pre><code>func createUsersTable(ctx context.Context) error {
+	err := schema.Create(ctx, "users", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("email").Unique()
+		table.Timestamp("email_verified_at").Nullable()
+		table.String("password")
+		table.RememberToken()
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	return session.CreateTable(ctx)
+}</code></pre></div>
+</section>
+
+<section id="handlers" aria-labelledby="handlers-title">
+<h2 class="sec-head" id="handlers-title">05 — ハンドラの書き方：型付きの入力と 7 つの動詞</h2>
+<p>ハンドラは <code>func(r *web.Request) *web.Response</code> です。雛形のスキル <code>writing-laravel-go-apps</code> は、ハンドラを「入力を読む → 認可する → 処理する → 応答を返す」の 4 段に収め、リソースのパッケージには <code>Index</code>・<code>Create</code>・<code>Store</code>・<code>Show</code>・<code>Edit</code>・<code>Update</code>・<code>Destroy</code> の 7 つだけを置くよう定めています。</p>
+<div class="ve-code-block"><pre><code>type StorePost struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+func (f *StorePost) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&amp;f.Title, rule.Required, rule.Max(255), model.Unique[models.Post]()),
+		rule.Field(&amp;f.Body, rule.Required),
+	)
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[StorePost]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	post := models.Post{Title: form.Title, Body: form.Body}
+	if err := model.Create(r, &amp;post); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.RedirectRoute("posts.show", "post", post.ID)
+}</code></pre></div>
+<p class="source-note">雛形のスキル <code>validation-and-input</code> の例。雛形そのものには posts のリソースはありません。</p>
+<div class="card-grid three">
+<div class="ve-card"><h3>入力は型付きの構造体だけ</h3><p><code>r.Input</code> のような型なしの取得はありません。本文は <code>r.Validate[T]()</code>、クエリ文字列は <code>r.Query[T]()</code> で、互いに混ざりません。規則は <code>rule.Field(&amp;f.Title, …)</code> とフィールドへのポインタで書くため、名前の打ち間違いはコンパイルで止まります。</p></div>
+<div class="ve-card"><h3>失敗は web.Fail に渡す</h3><p>検証エラーを <code>web.Fail(err)</code> に渡すと、Web と Inertia のフォームはエラー付きで元の画面へ戻り、API には 422 の JSON を返します。ハンドラより下の層は <code>fmt.Errorf("…: %w", err)</code> で包んだ error を返します。</p></div>
+<div class="ve-card"><h3>動詞に収まらない操作は別リソースにする</h3><p>投稿の公開は <code>Publish</code> を足さず <code>handlers/publishedposts</code> の <code>Store</code> と <code>Destroy</code> にします。複数のハンドラやジョブで使う処理は <code>actions/</code> の関数に出し、外部 API や重い処理はジョブかサービスに移します。</p></div>
+</div>
+<h3>PHP 版と書き方が違う主な点</h3>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>項目</th><th>Laravel for Go での扱い</th></tr></thead>
+<tbody>
+<tr><td>リレーション</td><td>遅延読み込みはしない。<code>.With("user", "comments")</code> で先に読むか <code>model.Related</code> で明示的に問い合わせる。構造体タグ <code>model:"belongs_to"</code> などで宣言する</td></tr>
+<tr><td>context</td><td>I/O をする関数は第 1 引数に <code>context.Context</code> を取る。ハンドラからは <code>r</code> をそのまま渡す</td></tr>
+<tr><td>現在時刻</td><td><code>time.Now()</code> ではなく <code>date.Now(ctx)</code>。テストで <code>client.Travel(...)</code> により時刻を動かせる</td></tr>
+<tr><td>JSON</td><td><code>encoding/json/v2</code> はフィールド名を完全一致で照合するため、デコードする構造体には <code>json</code> タグを付ける</td></tr>
+<tr><td>金額</td><td><code>float64</code> ではなく <code>numeric.Decimal</code></td></tr>
+<tr><td>認可</td><td><code>models/post.go</code> のモデルの下に <code>auth.Ability[models.User]</code> を返す関数を置き、ハンドラで <code>auth.Authorize(r, …)</code> を呼ぶ</td></tr>
+<tr><td>ワークフロー</td><td><code>Handle(run *workflow.Run)</code> は再実行で同じ結果になるよう、副作用を <code>run.Do</code> ・ <code>run.Step</code> で包み、待機は <code>run.Sleep</code> で行う</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="testing" aria-labelledby="testing-title">
+<h2 class="sec-head" id="testing-title">06 — テスト：テストごとに別のアプリとデータベースを作る</h2>
+<p><code>tests/tests.go</code> の <code>tests.New(t)</code> は、<code>bootstrap.Options()</code> から本番と同じアプリを組み、外部に出る部分をテスト用の設定に差し替えます。<code>laraveltest.RefreshDatabase</code> により、各テストのデータベース操作は終了時に巻き戻ります。</p>
+<div class="ve-code-block"><pre><code>func TestTheWelcomePageRenders(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/").AssertOK().AssertInertia("Welcome").AssertProp("laravelVersion", laravel.Version)
+}
+
+func TestTheAPIReportsLaravelsVersion(t *testing.T) {
+	client := tests.New(t)
+
+	client.GetJSON("/api/version").AssertOK().AssertJSON(map[string]string{"laravel": laravel.Version})
+}</code></pre></div>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>テストで上書きする設定</th><th>値</th></tr></thead>
+<tbody>
+<tr><td><code>QUEUE_CONNECTION</code></td><td><code>sync</code>（ジョブをその場で実行。<code>queuetest.New(client)</code> で記録だけにもできる）</td></tr>
+<tr><td><code>CACHE_STORE</code> ・ <code>SESSION_DRIVER</code> ・ <code>FEATURE_STORE</code> ・ <code>WORKFLOW_STORE</code></td><td><code>memory</code></td></tr>
+<tr><td><code>MAIL_MAILER</code> ・ <code>SMS_SENDER</code></td><td><code>log</code></td></tr>
+<tr><td><code>BROADCAST_CONNECTION</code></td><td><code>discard</code></td></tr>
+<tr><td><code>BCRYPT_ROUNDS</code></td><td><code>4</code>（パスワードのハッシュを速くする）</td></tr>
+<tr><td><code>INERTIA_SSR</code> ・ <code>OTEL_SDK_DISABLED</code></td><td><code>false</code> ・ <code>true</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>スキル <code>testing-laravel-go-apps</code> は、HTTP を通すフィーチャーテストを中心にし、エンドポイントごとに「未ログイン」「権限なし・別テナント」「不正な入力」「正常系」の 4 つを確かめるよう求めています。クエリビルダはモックせず実際のテスト用データベースを使い、フレームワーク自体の挙動（ルーティングや <code>schedule:run</code>）はテストしません。</p>
+</section>
+
+<section id="agents" aria-labelledby="agents-title">
+<h2 class="sec-head" id="agents-title">07 — エージェント向けの設定：AGENTS.md と 7 つのスキル</h2>
+<p>雛形には <code>AGENTS.md</code>（<code>CLAUDE.md</code> はこれを読み込むだけ）と、<code>.agents/skills/</code> の 7 つのスキルが入っています。新しく作ったアプリは最初から、コーディングエージェントに渡す規約を持った状態になります。</p>
+<div class="ve-callout"><strong>API を推測させない：</strong>AGENTS.md の最初の規約は「Laravel for Go の API を PHP 版や他の Go フレームワークから推測しない」です。<code>go.laravel.com</code> モジュールには、そのバージョンの Markdown のドキュメント一式が入っています。スキルはこれを <code>scripts/docs-path.sh</code>（中身は <code>go list -m -f '{{.Dir}}/docs' go.laravel.com</code>）で探し、該当するガイドを読んでから書くよう指示します。</div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>スキル</th><th>扱う範囲</th></tr></thead>
+<tbody>
+<tr><td><code>writing-laravel-go-apps</code></td><td>ドキュメントの探し方、置き場所の表、リソース単位のハンドラ、<code>actions/</code> の関数、Go の書き方（コメントはほぼ書かない、汎用の <code>utils</code> パッケージを作らない など）</td></tr>
+<tr><td><code>database-and-models</code></td><td>モデル、リレーション、クエリ、前進のみのマイグレーション、ファクトリ</td></tr>
+<tr><td><code>validation-and-input</code></td><td><code>r.Validate</code> ・ <code>r.Query</code>、<code>validation.For</code> の規則、PATCH 用の <code>validation.Sometimes[T]</code>、独自規則</td></tr>
+<tr><td><code>auth-and-authorization</code></td><td>セッション認証、<code>models.CurrentUser</code>、<code>auth.Ability</code> のポリシー、ログイン系の流量制限</td></tr>
+<tr><td><code>queues-and-workflows</code></td><td>ジョブ・ワークフロー・イベント・<code>r.Background</code> の使い分け、登録漏れ、<code>queue:"model"</code> タグ</td></tr>
+<tr><td><code>testing-laravel-go-apps</code></td><td>フィーチャーテスト、ファクトリとステート、各サブシステムの fake、ジョブやスケジュールの直接テスト</td></tr>
+<tr><td><code>inertia-frontend</code></td><td>Inertia v3 ＋ React ＋ TypeScript ＋ Tailwind v4、<code>&lt;Form&gt;</code> と <code>&lt;Link&gt;</code>、共有 props、Vite Plus</td></tr>
+</tbody>
+</table>
+</div>
+<p>AGENTS.md に載っている確認用のコマンドは <code>go test ./...</code>、<code>go vet ./...</code>、<code>gofmt -w .</code>、<code>npm run types:check</code>、<code>npm run check</code> です。使い捨てのスクリプトではなく実際のテストで確かめるよう求めています。</p>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">08 — 導入</h2>
+<p>事前に Go 1.27 以上、Node.js、Git を入れます。新しいアプリは Laravel CLI の <code>laravel new</code> で作ります。CLI が雛形を取得し、<code>.env</code> と <code>APP_KEY</code> を作り、フロントエンドの依存を入れてビルドまで済ませます。</p>
+<div class="ve-code-block"><pre><code># Laravel CLI（macOS / Linux。~/.laravel/bin に入る）
+curl -fsSL https://laravel.com/install.sh | sh
+
+# アプリを作る（言語の質問を省くなら --go）
+laravel new example-app
+cd example-app
+
+# PostgreSQL の laravel データベースに users・sessions・キューのテーブルを作る
+laravel migrate
+
+# サーバ・キューワーカー・Vite Plus を同時に起動（http://127.0.0.1:8000）
+laravel dev
+
+# 本番向けのビルド：1 つのバイナリにする
+npm run build
+go build -o app .
+./app</code></pre></div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>場面</th><th>補足</th></tr></thead>
+<tbody>
+<tr><td>Windows</td><td>PowerShell で <code>irm https://laravel.com/install.ps1 | iex</code></td></tr>
+<tr><td>CLI が別物になる</td><td>Laravel Herd や Composer 版インストーラも <code>laravel</code> コマンドを持つ。<code>laravel --version</code> が <code>Laravel CLI</code> で始まらなければ PATH の順を直す</td></tr>
+<tr><td>SQLite ・ MySQL ・ MariaDB</td><td><code>bootstrap/app.go</code> の <code>postgres.Driver</code> を差し替え、<code>go mod tidy</code> を実行し、<code>DATABASE_URL</code>（例 <code>sqlite:storage/database.sqlite</code>）を変える</td></tr>
+<tr><td>CLI なし</td><td>アプリのコマンドは <code>go run . route:list</code> のように Go から直接実行できる。コマンド名を付けなければ <code>serve</code></td></tr>
+<tr><td>SSR</td><td><code>INERTIA_SSR=true</code> にして <code>npm run build:ssr</code> し、<code>node bootstrap/ssr/app.js</code> を並べて動かす</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">09 — 注意点</h2>
+<ul>
+<li><strong>ベータ版：</strong>同梱のインストールガイドは、1.0 より前のリリースでは API と設定に破壊的変更が入りうると警告しています。雛形は公開から約 3 週間で v0.1.1 です。</li>
+<li><strong>このリポジトリは雛形：</strong>機能の実装はフレームワーク本体の laravel/go-framework にあります。挙動を調べるときは、雛形ではなく本体のソースか、モジュールに同梱されたドキュメントを見ます。</li>
+<li><strong>新しい Go が要る：</strong>Go 1.27 以上が前提で、<code>encoding/json/v2</code> を使います。古いツールチェーンの CI ではビルドできません。</li>
+<li><strong>PHP 版の知識がそのまま使えない：</strong>リレーションの遅延読み込みがない、型なしの入力取得がない、マイグレーションに down がない、ファイルの自動検出がない、という違いがあります。エージェントに書かせる場合も、同梱ドキュメントを読ませる前提です。</li>
+<li><strong>既定は PostgreSQL：</strong><code>laravel dev</code> の前にデータベースが要ります。テストも <code>RefreshDatabase</code> で実データベースを使うため、CI に PostgreSQL などを用意する必要があります。</li>
+<li><strong>MySQL ・ MariaDB の DDL：</strong>マイグレーションはトランザクション内で動きますが、MySQL 系では DDL が暗黙にコミットされるため、テーブルの変更はマイグレーションのファイルを分けるよう勧めています。</li>
+<li><strong>.env と APP_KEY：</strong><code>APP_KEY</code> は cookie とセッションを暗号化する鍵です。<code>.env</code> は秘密情報を含むため、ソース管理に入れません。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">10 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/laravel/go">laravel/go</a> — README.md、AGENTS.md、go.mod、main.go、bootstrap/app.go、routes/、tests/、database/、.env.example、package.json、.air.toml</li>
+<li><code>.agents/skills/</code> の 7 つの <code>SKILL.md</code> と <code>writing-laravel-go-apps/scripts/docs-path.sh</code></li>
+<li><a href="https://github.com/laravel/go-framework">laravel/go-framework</a>（go.laravel.com v0.1.1）同梱の <code>docs/documentation.md</code>、<code>installation.md</code>、<code>lifecycle.md</code></li>
+<li><a href="https://laravel.com/go/docs">laravel.com/go/docs</a>、<a href="https://laravel.com/go/docs/installation">インストールガイド</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-03 · ソース: <a href="https://github.com/laravel/go/tree/37f2331">37f2331</a>（2026-12-03、go.laravel.com v0.1.1 を要求するコミット）。原文は英語で、本ページの引用・要約は日本語訳です。アプリの起動やテストは実行しておらず、ソースと同梱ドキュメントの記述にもとづきます。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
