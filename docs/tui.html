@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tui — TypeScript で書いてネイティブ実行ファイルにできるターミナルアプリのライブラリ</title>
+  <meta name="description" content="vercel-labs/tui の解説。状態から毎フレーム画面全体を描き、変わったセルだけを端末に書く TypeScript のターミナルアプリ用ライブラリ。Node.js 24 で動かし、scriptc で単一のネイティブ実行ファイルにできる。描画とキー入力の流れ、コンポーネントと状態の契約、MCP によるエージェント操作、テスト、性能、導入手順、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="tui — TypeScript で書いてネイティブ実行ファイルにできるターミナルアプリのライブラリ">
+  <meta property="og:description" content="vercel-labs/tui の解説。状態から毎フレーム画面全体を描き、変わったセルだけを端末に書く TypeScript のターミナルアプリ用ライブラリ。Node.js 24 で動かし、scriptc で単一のネイティブ実行ファイルにできる。描画とキー入力の流れ、コンポーネントと状態の契約、MCP によるエージェント操作、テスト、性能、導入手順、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/tui.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="tui — TypeScript で書いてネイティブ実行ファイルにできるターミナルアプリのライブラリ">
+  <meta name="twitter:description" content="vercel-labs/tui の解説。状態から毎フレーム画面全体を描き、変わったセルだけを端末に書く TypeScript のターミナルアプリ用ライブラリ。Node.js 24 で動かし、scriptc で単一のネイティブ実行ファイルにできる。描画とキー入力の流れ、コンポーネントと状態の契約、MCP によるエージェント操作、テスト、性能、導入手順、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.48 0.12 158);
+      --chart-2: oklch(0.64 0.14 58);
+      --chart-3: oklch(0.38 0.1 158);
+      --chart-4: oklch(0.74 0.09 90);
+      --chart-5: oklch(0.58 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #1f5a45;
+      --font-body: 'Instrument Sans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'DM Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.13 158);
+        --chart-2: oklch(0.8 0.12 62);
+        --chart-3: oklch(0.86 0.09 158);
+        --chart-4: oklch(0.8 0.09 90);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #a8e6c8;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.48 0.12 158 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.13 158 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child, .card-grid ul:last-child { margin-bottom: 0; }
+    .showcase { margin: 1.25rem 0; }
+    .showcase img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #000; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .bar-row { display: grid; grid-template-columns: 9rem 1fr 5.5rem; gap: .75rem; align-items: center; margin: .5rem 0; font-size: .875rem; }
+    .bar-track { height: .9rem; background: var(--muted); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--chart-2); border-radius: 999px; min-width: 3px; }
+    .bar-fill.native { background: var(--chart-1); }
+    .bar-val { font-family: var(--font-mono); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-group { margin: 1rem 0 1.5rem; }
+    .bar-group h3 { font-size: .9375rem; margin: 0 0 .35rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+      .bar-row { grid-template-columns: 1fr 4.5rem; }
+      .bar-row .bar-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">tui</div>
+<a href="#overview">概要</a>
+<a href="#architecture">全体の構成</a>
+<a href="#app">アプリの書き方</a>
+<a href="#frames">フレームと描画</a>
+<a href="#input">キー・貼り付け・マウス</a>
+<a href="#components">コンポーネントと状態</a>
+<a href="#drawing">描画部品とプロンプト</a>
+<a href="#agents">エージェントとテスト</a>
+<a href="#native">ネイティブビルドと性能</a>
+<a href="#start">導入</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>tui</h1>
+<p class="subtitle">vercel-labs/tui · npm <code>tui</code> 0.3.0 · TypeScript · Node.js 24 以上 ／ scriptc でネイティブ化 · ランタイム依存なし · Vercel Labs の実験的プロジェクト · Apache-2.0</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 状態から画面を描き、同じファイルをネイティブ実行ファイルにする</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">TERMINAL · TYPESCRIPT · SCRIPTC · MCP</span>
+<p class="hero-title"><strong><code>view(frame)</code> が状態から毎フレーム画面全体を描き、tui がキー・貼り付け・マウス・Unicode の文字幅・差分描画を引き受ける。</strong></p>
+<p>tui は Vercel Labs が公開したターミナルアプリ用の TypeScript ライブラリです。アプリは普通の変数で持つ状態と、そこから画面を描く <code>view</code> 関数だけで書きます。カーソル位置を覚えておいたり、セルを個別に書き換えたりはしません。前のフレームとの差分はレンダラが取り、変わったセルだけを端末へ送ります。</p>
+<p>同じ <code>app.ts</code> が Node.js 24 以上でそのまま動き、<a href="scriptc.html">scriptc</a> で 1 つのネイティブ実行ファイルにもコンパイルできます。動いているアプリを AI エージェントに MCP 経由で操作させる <code>tui/agent</code> と、端末なしでキー入力と画面を検証できる <code>createTestApp</code> も同梱しています。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">14</div><div class="ve-kpi-card__label">組み込みコンポーネント（Listbox・Table・Tree・Input ほか）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1.7 ms</div><div class="ve-kpi-card__label">起動から最初のフレームまで（scriptc 版、公式計測）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">0</div><div class="ve-kpi-card__label">配布パッケージのランタイム依存</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">43</div><div class="ve-kpi-card__label">リポジトリの <code>examples/</code> にあるサンプル</div></div>
+</div>
+<figure class="showcase">
+<img src="https://raw.githubusercontent.com/vercel-labs/tui/main/.github/media/showcase.gif" alt="tui のサンプルアプリ 6 本を順に再生するアニメーション。街の夜景に上がる花火、池を泳ぐ鯉、リクエスト遅延の稜線グラフ、Markdown の回答をストリーミングするチャット、石造りの部屋の一人称シューティング、デプロイ先リージョンの地球儀。" loading="lazy" width="800">
+<figcaption>リポジトリの <code>.github/media/showcase.gif</code>（README に掲載のもの）。すべて tui で描いたサンプルです。</figcaption>
+</figure>
+<p>リポジトリの最初のコミットは 2026-12-04 で、同日に 0.2.0、その後 0.2.1、0.3.0 が出ています。README は「実験的で、1.0 までに API は変わる」と明記しています。npm の <code>tui</code> という名前には以前の別物の 0.1.0 と 1.0.0 が残っており、このリポジトリのリリースは 0.2.0 から始まります（<code>AGENTS.md</code>）。</p>
+</section>
+
+<section id="architecture" aria-labelledby="architecture-title">
+<h2 class="sec-head" id="architecture-title">02 — 全体の構成：入力はフォーカス順に配り、出力はセルの差分だけ書く</h2>
+<p>中心は <code>runApp</code> のループです。端末から読んだバイト列をキーに分解し、フォーカスのある部品から順に渡します。誰かが処理すると状態が変わり、次のフレームで <code>view</code> がセルの配列（型付き配列）に画面全体を描き直します。レンダラは前のフレームのセルと比べ、違うところだけをエスケープシーケンスにします。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 460" role="img" aria-labelledby="arch-svg-title">
+<title id="arch-svg-title">tui の構成図。上段は出力の流れで、アプリの状態から view(frame) が呼ばれ、Cells（chars・styles・widths の型付き配列）に画面全体を描き、Renderer が前フレームとの差分を取って同期出力で端末へ書く。下段は入力の流れで、端末のバイト列をキーリーダーが Key に分解し、フォーカス中の部品、開いているダイアログ、アプリの keys コールバックの順に配る。処理されると状態が変わり redraw が予約される。右下には tui/agent の MCP サーバが Unix ソケットで同じアプリに snapshot と act を送る。</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+<marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none;"/></marker>
+</defs>
+<text x="10" y="24" class="small">出力：状態 → 画面</text>
+<rect x="10" y="40" width="160" height="80" rx="8"/>
+<text x="90" y="74" text-anchor="middle">アプリの状態</text>
+<text x="90" y="96" text-anchor="middle" class="small">普通の変数</text>
+<rect class="fix" x="220" y="40" width="190" height="80" rx="8"/>
+<text x="315" y="74" text-anchor="middle" class="mono">view(frame)</text>
+<text x="315" y="96" text-anchor="middle" class="small">画面全体を毎回描く</text>
+<rect x="460" y="40" width="200" height="80" rx="8"/>
+<text x="560" y="70" text-anchor="middle" class="mono">Cells</text>
+<text x="560" y="92" text-anchor="middle" class="small">chars ・ styles ・ widths</text>
+<text x="560" y="110" text-anchor="middle" class="small">（Uint32Array / Uint8Array）</text>
+<rect class="fix" x="710" y="40" width="240" height="80" rx="8"/>
+<text x="830" y="70" text-anchor="middle" class="mono">Renderer</text>
+<text x="830" y="92" text-anchor="middle" class="small">前フレームとの差分だけ</text>
+<text x="830" y="110" text-anchor="middle" class="small">同期出力 ?2026h … ?2026l</text>
+<path d="M170,80 L216,80" marker-end="url(#arr)"/>
+<path d="M410,80 L456,80" marker-end="url(#arr)"/>
+<path d="M660,80 L706,80" marker-end="url(#arr)"/>
+<rect x="760" y="190" width="190" height="70" rx="8"/>
+<text x="855" y="222" text-anchor="middle">端末</text>
+<text x="855" y="244" text-anchor="middle" class="small">代替画面 または 行内</text>
+<path d="M830,120 L830,186" marker-end="url(#arr)"/>
+<text x="10" y="300" class="small">入力：端末 → 状態</text>
+<path class="in" d="M760,240 L700,240 L700,340 L666,340" marker-end="url(#arr2)"/>
+<rect class="alt" x="496" y="310" width="170" height="70" rx="8"/>
+<text x="581" y="340" text-anchor="middle" class="mono">KeyReader</text>
+<text x="581" y="362" text-anchor="middle" class="small">バイト列 → Key[]</text>
+<rect x="190" y="300" width="286" height="140" rx="8"/>
+<text x="333" y="326" text-anchor="middle">キーの配送順</text>
+<text x="210" y="356" class="small">① フォーカス中の部品</text>
+<text x="210" y="382" class="small">② 開いているダイアログ（トラップ）</text>
+<text x="210" y="408" class="small">③ アプリの keys コールバック</text>
+<text x="210" y="430" class="small">どれも処理しなければ Ctrl+C で終了</text>
+<path class="in" d="M496,345 L480,345" marker-end="url(#arr2)"/>
+<path class="in back" d="M190,370 L90,370 L90,124" marker-end="url(#arr2)"/>
+<text x="100" y="250" class="edge-label in">変更コールバックで</text>
+<text x="100" y="268" class="edge-label in">状態を更新 → redraw</text>
+<rect class="dash" x="730" y="300" width="220" height="140" rx="8"/>
+<text x="840" y="328" text-anchor="middle" class="mono">tui/agent</text>
+<text x="745" y="356" class="small">yourapp mcp（stdio の MCP）</text>
+<text x="745" y="380" class="small">↔ Unix ソケット（0700）</text>
+<text x="745" y="404" class="small">snapshot ・ act で</text>
+<text x="745" y="426" class="small">同じ部品を読み書き</text>
+</svg>
+<figcaption><code>app/app.ts</code>、<code>app/frame.ts</code>、<code>cells/cells.ts</code>、<code>cells/renderer.ts</code>、<code>terminal/terminal.ts</code>、<code>agent/serve.ts</code> をもとに作図。</figcaption>
+</figure>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>エントリポイント</th><th>中身</th></tr></thead>
+<tbody>
+<tr><td><code>tui</code></td><td><code>runApp</code>・<code>createTestApp</code>、14 のコンポーネント、<code>definePrimitive</code>、レイアウト（<code>split</code>・<code>align</code>・<code>inset</code>・<code>center</code>）、文字幅（<code>widthOf</code>・<code>wrap</code>・<code>truncate</code>）、Markdown、キャンバス・シェーダ・チャート・画像、モーション、フィルタ、キーマップ、ゲーム用の補助（スプライト・タイルマップ・固定ステップ）、低レベルの <code>bindTerminal</code>・<code>createCells</code>・<code>createRenderer</code></td></tr>
+<tr><td><code>tui/prompt</code></td><td>カーソルの下に出す <code>text</code>・<code>select</code>・<code>multiselect</code>・<code>confirm</code>・<code>spinner</code>・<code>progress</code></td></tr>
+<tr><td><code>tui/agent</code></td><td>MCP サーバの <code>agentServer</code>、自前のコードから使う <code>createAgent</code>・<code>agentTools</code>。読み込まないアプリにはこのコードが入りません</td></tr>
+<tr><td><code>tui</code> コマンド</td><td><code>npx tui</code> でサンプルを選んで実行、<code>npx tui init</code> でプロジェクトを作成。自分のアプリを実行するものではなく、ライブラリのエクスポートにも影響しません</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="app" aria-labelledby="app-title">
+<h2 class="sec-head" id="app-title">03 — アプリの書き方：状態は外に置き、view は毎回すべて描く</h2>
+<p>README の例です。<code>split</code> で画面を「残り全部」と「1 行」に分け、上に <code>Listbox</code>、下に選んだ値を描きます。選択の変更は <code>onValueChange</code> で変数に入れるだけです。</p>
+<div class="ve-code-block"><pre><code>import { Listbox, runApp, split, text } from "tui"
+
+const fruits = ["Apple", "Banana", "Cherry", "Grape"].map((value) =&gt; ({ value, label: value }))
+let picked = "nothing yet"
+
+runApp({
+  view: (frame) =&gt; {
+    const [list, footer] = split(frame.rect, "rows", [-1, 1])
+    Listbox.Root(frame, { items: fruits, onValueChange: (value) =&gt; (picked = value) }, (root) =&gt;
+      Listbox.Content(root, list),
+    )
+    text(frame, 0, footer.y, `Picked: ${picked}`, frame.theme.muted)
+  },
+})</code></pre></div>
+<p><code>node app.ts</code> でそのまま動き、<code>npx scriptc build app.ts -o app</code> で実行ファイルになります。矢印キーで移動、Enter で選択、Ctrl+C で終了します。</p>
+<h3>runApp の主なオプション</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>オプション</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>view(frame)</code></td><td>必須。画面全体を描く関数</td></tr>
+<tr><td><code>keys(key, frame)</code></td><td>どの部品も処理しなかったキーを受け取る。処理したら <code>true</code> を返す</td></tr>
+<tr><td><code>fps</code></td><td>指定すると毎秒その回数だけ描く。省略時は変化があったときだけ描く</td></tr>
+<tr><td><code>rows</code></td><td>代替画面を使わず、カーソルの下にその行数だけ描く（行内モード）</td></tr>
+<tr><td><code>mouse</code></td><td><code>true</code>（クリック・移動・ドラッグ・ホイール）、<code>{ motion: false }</code>（クリックとホイール）、<code>false</code>（既定。端末の選択が使える）</td></tr>
+<tr><td><code>output</code> ／ <code>input</code></td><td>描画先と入力元。<code>output: process.stderr</code> にすると stdout をデータ出力に空けられる</td></tr>
+<tr><td><code>theme</code> ／ <code>glyphs</code> ／ <code>spacing</code></td><td>色の役割、罫線などの記号、余白の既定値を差し替える</td></tr>
+<tr><td><code>heldKeys</code></td><td>キーが押されているかを <code>frame.held("w")</code> で読めるようにする（ゲーム向け）</td></tr>
+<tr><td><code>agent</code></td><td><code>agentServer(...)</code> を渡すと MCP で操作できるようになる</td></tr>
+<tr><td><code>onSignal</code></td><td>SIGHUP・SIGINT・SIGQUIT・SIGTERM で端末を戻した後に呼ばれ、最大 2 秒待つ</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>runApp</code> はすぐに戻り、<code>stop()</code>・<code>exit(code)</code>・<code>done()</code>・<code>redraw()</code>・<code>press()</code>・<code>type()</code>・<code>screen()</code> などを持つアプリを返します。処理を続けるスクリプトでは <code>await app.done()</code> で終了を待ちます（終了コードは <code>stop()</code> で 0、処理されなかった Ctrl+C で 130）。</p>
+</section>
+
+<section id="frames" aria-labelledby="frames-title">
+<h2 class="sec-head" id="frames-title">04 — フレームと描画：いつ描き、何を送るか</h2>
+<div class="card-grid">
+<div class="ve-card">
+<h3>描くタイミング</h3>
+<ul>
+<li><code>fps</code> なしでは、キー・リサイズ・<code>frame.animate()</code>・<code>app.redraw()</code> のときだけ描く。</li>
+<li>イベントループの 1 周で何度変更しても描くのは 1 回（<code>setImmediate</code> でまとめる）。</li>
+<li>1 回の読み込みに矢印やホイールが連続して入っていたら、移動だけのキーはまとめて 1 回描く。文字入力や確定のキーは次のキーの前に描く。</li>
+<li>タイマーや Promise で状態を変えたら <code>app.redraw()</code>、<code>onSubmit</code> などの中では <code>frame.redraw()</code> を呼ぶ。</li>
+<li>スプリングやトランジションは動いている間 <code>frame.animate()</code> を呼び、1/60 秒後にもう 1 フレーム描かせる。</li>
+</ul>
+</div>
+<div class="ve-card">
+<h3>レンダラが送るもの</h3>
+<ul>
+<li>最初のフレームは全面、以降は前フレームと違うセルだけ。</li>
+<li>毎フレームを同期出力（<code>CSI ?2026h</code> 〜 <code>?2026l</code>）で囲み、描きかけを見せない。</li>
+<li>変化のない区間が 4 セル以下なら、カーソル移動より書き直すほうを選ぶ。</li>
+<li>出力用のバイト列は 64 KiB から始めて使い回し、足りないときだけ倍に広げる。</li>
+<li>色数は <code>NO_COLOR</code>・<code>COLORTERM</code>・<code>TERM</code> から truecolor ／ 256 ／ 16 ／ なしを選び、RGB を近い色に落とす。</li>
+<li>パイプやファイル、<code>TERM=dumb</code> にはスタイルもカーソル移動もない文字だけを書く。</li>
+</ul>
+</div>
+</div>
+<p><code>frame</code> には画面のセル（<code>frame.cells</code>）、全体の矩形（<code>frame.rect</code>）、テーマ、カーソル位置、<code>frame.time</code>・<code>frame.delta</code>（ミリ秒）、直近 1 秒に端末へ届いたフレーム数 <code>frame.fps</code>、端末経由でクリップボードに入れる <code>frame.copy(text)</code> などが入っています。kitty と Ghostty では kitty グラフィックスプロトコルで画像をそのまま表示し、それ以外の端末と tmux 内ではセル単位の描画になります。</p>
+<div class="ve-callout"><strong>部品は毎フレーム描き続ける：</strong>コンポーネントの状態は「毎フレーム描かれている間」だけ保たれます。条件分岐で 1 フレームでも描かなかったコンポーネントは、次に描いたとき初期状態に戻ります。隠したいときは描いたまま <code>open: false</code> にするなど、部品側の仕組みを使います。</div>
+</section>
+
+<section id="input" aria-labelledby="input-title">
+<h2 class="sec-head" id="input-title">05 — キー・貼り付け・マウス：1 つのキーが届くまで</h2>
+<p>代替画面に入るとき、tui は端末にブラケット貼り付け（<code>?2004h</code>）と kitty キーボードプロトコルの第 1 段階（<code>&gt;1u</code>）を要求します。キーリーダーは読み込みの途中で切れたエスケープシーケンスを次の読み込みとつなぎ、単独の Esc は 25 ms 待ってから、未完の複数バイトは 250 ms で捨てます。読み込まれたキーは次の順で配られます。</p>
+<ol class="route">
+<li><strong>Tab ／ Shift+Tab</strong>：Tab を受け付ける部品（<code>acceptsTab</code>）が先に受け取り、そうでなければフォーカスを Tab 順に移す。<code>tabIndex</code> を持つ部品が小さい順に先、残りは描いた順。</li>
+<li><strong>フォーカス中の部品</strong>：最初に描かれたフォーカス可能な部品が最初のフォーカスを取る。入力欄に打たせたいなら、<code>Listbox</code> などより先に <code>Input.Field</code> を描く。</li>
+<li><strong>開いているダイアログ</strong>：<code>Dialog</code> が開いている間は、その外の部品にもアプリの <code>keys</code> にもキーは届かない。閉じると開く前のフォーカスに戻る。</li>
+<li><strong>アプリの <code>keys</code></strong>：<code>true</code> を返せば処理済み。誰も処理しなかった Ctrl+C はアプリを止め、Ctrl+Z はサスペンドする。</li>
+</ol>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>Key のフィールド</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td><code>"char"</code>・<code>"enter"</code>・<code>"up"</code>・<code>"f1"</code>・<code>"paste"</code>・<code>"mouse"</code> など</td></tr>
+<tr><td><code>text</code></td><td>打った文字、貼り付けた全文、端末の応答。名前付きのキーでは空</td></tr>
+<tr><td><code>base</code></td><td>修飾キーを除いたキー。<code>a</code> と <code>A</code> はどちらも <code>"a"</code></td></tr>
+<tr><td><code>ctrl</code> ／ <code>alt</code> ／ <code>shift</code> ／ <code>event</code></td><td>修飾キーと、押下・リピート・離した（<code>press</code>・<code>repeat</code>・<code>release</code>）</td></tr>
+<tr><td><code>alone</code></td><td>そのキーが 1 回の読み込みで単独だったか。貼り付け内の文字で確認操作が走らないよう、<code>y</code> などの確定キーで確かめる</td></tr>
+<tr><td><code>mouse</code></td><td>マウスの動作・ボタン・セル座標</td></tr>
+</tbody>
+</table>
+</div>
+<p>貼り付けは個々のキーではなく、全文を持つ 1 つの <code>paste</code> キーで届きます。マウスは代替画面でだけ使え、<code>rows</code> を指定した行内アプリでは要求しません。<code>mouse: false</code>（既定）ではホイールが矢印キーとして届くので、ポインタの下ではなくフォーカス中の部品がスクロールします。ショートカットの比較には <code>matchesShortcut(key, "ctrl+k")</code>、スコープと条件付きのキー割り当てとヘルプ行には <code>createKeymap</code> と <code>drawHelp</code> を使います。</p>
+</section>
+
+<section id="components" aria-labelledby="components-title">
+<h2 class="sec-head" id="components-title">06 — コンポーネントと状態の契約</h2>
+<p>コンポーネントは <code>Root</code> とその部品でできています。<code>Root</code> に frame・props・本体の関数を渡し、本体の中で部品に矩形を渡して描きます。部品に本体を渡すと、既定の描画の代わりにその本体を描きます（クリックなどの挙動は残ります）。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>コンポーネント</th><th>部品</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>Listbox</code></td><td>Root ・ Content ・ Item</td><td>1 つ（または複数）を選ぶ。先頭文字入力で移動</td></tr>
+<tr><td><code>CheckboxGroup</code></td><td>Root ・ Content ・ Item</td><td>いくつでもチェックする</td></tr>
+<tr><td><code>RadioGroup</code></td><td>Root ・ Content ・ Item</td><td>複数のうち 1 つを選ぶ</td></tr>
+<tr><td><code>Select</code></td><td>Root ・ Content ・ Item</td><td>フォーカス時に欄の下へ一覧を開く</td></tr>
+<tr><td><code>Button</code> ／ <code>Switch</code></td><td>Root ・ Content</td><td>操作の実行 ／ オン・オフの切り替え</td></tr>
+<tr><td><code>Slider</code></td><td>Root ・ Content ・ Track</td><td>範囲内の数値</td></tr>
+<tr><td><code>Tabs</code></td><td>Root ・ List ・ Item</td><td>タブを 1 つずつ開く</td></tr>
+<tr><td><code>Table</code></td><td>Root ・ Content ・ Item</td><td>行と列を表示して行を選ぶ</td></tr>
+<tr><td><code>Tree</code></td><td>Root ・ Content ・ Item</td><td>入れ子のノードを開閉して選ぶ</td></tr>
+<tr><td><code>Input</code> ／ <code>Textarea</code></td><td>Root ・ Field</td><td>シェル風に編集する 1 行 ／ 折り返す複数行</td></tr>
+<tr><td><code>Dialog</code></td><td>Root ・ Content</td><td>最前面の箱。開いている間はキーとフォーカスを閉じ込める</td></tr>
+<tr><td><code>ScrollArea</code></td><td>Root ・ Viewport</td><td>表示域より長い内容とスクロールバー</td></tr>
+</tbody>
+</table>
+</div>
+<p>どの <code>Root</code> も <code>id</code>（インスタンスを区別して状態を保つ）、<code>label</code>（エージェントが呼ぶ名前）、<code>agent</code>（<code>"secret"</code> ／ <code>"hidden"</code>）を取ります。状態はすべて同じ形の 3 点セットで扱います。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>状態</th><th>制御された値</th><th>非制御の初期値</th><th>変更コールバック</th></tr></thead>
+<tbody>
+<tr><td>値 ／ チェック</td><td><code>value</code></td><td><code>defaultValue</code></td><td><code>onValueChange(value, details)</code></td></tr>
+<tr><td>ハイライト</td><td><code>highlighted</code></td><td><code>defaultHighlighted</code></td><td><code>onHighlight(value, details)</code></td></tr>
+<tr><td>開閉</td><td><code>open</code></td><td><code>defaultOpen</code></td><td><code>onOpenChange(open, details)</code></td></tr>
+<tr><td>スクロール位置</td><td><code>offset</code></td><td><code>defaultOffset</code></td><td><code>onOffsetChange(offset, details)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>details</code> には理由（<code>list-navigation</code>・<code>typing</code>・<code>paste</code> など）、発生源（<code>keyboard</code>・<code>mouse</code>・<code>paste</code>・<code>programmatic</code>・<code>agent</code>）、元のキー、<code>cancel()</code> が入っています。制御された値はコンポーネント自身の状態より優先されるので、<code>value</code> を渡すならコールバックで変数を更新しないと古い値に戻ります。</p>
+<h3>自前の部品：definePrimitive</h3>
+<p>組み込みと同じ状態・フォーカス・変更の仕組みで部品を作れます。<code>controllable</code> で 3 点セットの状態を作り、<code>slot</code> で描画とキー処理を持つ部品を定義します。公式ドキュメントのカウンタの例です。</p>
+<div class="ve-code-block"><pre><code>const Counter = definePrimitive({
+  name: "counter",
+  state: (context: PrimitiveContext&lt;CounterProps&gt;) =&gt; ({
+    value: controllable(context, "value", (props) =&gt; props.value,
+      context.props().defaultValue ?? 0,
+      (props, value, details) =&gt; props.onValueChange?.(value, details)),
+  }),
+  api: () =&gt; ({}),
+  slots: (slot, Root) =&gt; {
+    const View = slot("view", {
+      focusable: true,
+      keys: (key, view) =&gt; {
+        if (key.name !== "char" || key.text !== " ") { return false }
+        view.state.value.set(view.state.value.get() + 1, "item-press", key)
+        return true
+      },
+      draw: (view) =&gt; { text(view.frame, view.rect.x, view.rect.y, String(view.state.value.get())) },
+    })
+    return { Root, View }
+  },
+})</code></pre></div>
+</section>
+
+<section id="drawing" aria-labelledby="drawing-title">
+<h2 class="sec-head" id="drawing-title">07 — 描画部品・レイアウト・プロンプト</h2>
+<div class="card-grid three">
+<div class="ve-card">
+<h3>レイアウトと文字幅</h3>
+<ul>
+<li><code>split(rect, "rows" | "columns", sizes, gap?)</code>：正の数はセル数、負の数は残りの比率。<code>{ cells, percent, grow, min, max }</code> も取る</li>
+<li><code>inset</code>・<code>center</code>・<code>align</code>・<code>drawBox</code>・<code>paint</code>・<code>text</code></li>
+<li><code>widthOf</code>・<code>wrap</code>・<code>truncate</code> は Unicode 17 の文字幅。全角や絵文字の途中で切らない</li>
+</ul>
+</div>
+<div class="ve-card">
+<h3>グラフィックと動き</h3>
+<ul>
+<li><code>createCanvas</code>（ピクセル・点字）、<code>drawShader</code>、<code>createChart</code>、<code>createImage</code></li>
+<li><code>drawMeter</code>・<code>drawSparkline</code></li>
+<li><code>createSpring</code>・<code>createTransition</code> とイージング</li>
+<li><code>createMarkdown</code>・<code>drawLines</code> で見出し・リスト・コード・表を幅に合わせて組む</li>
+<li><code>createFilter</code>・<code>findMatch</code>・<code>drawMatches</code> で長い一覧を絞り込む</li>
+</ul>
+</div>
+<div class="ve-card">
+<h3>tui/prompt</h3>
+<ul>
+<li>カーソルの下に <code>text</code>・<code>select</code>・<code>multiselect</code>・<code>confirm</code> を出し、答えを返す</li>
+<li>Ctrl+C か Esc で取り消すと <code>null</code>。次の質問の前に毎回確認する</li>
+<li><code>spinner</code>・<code>progress</code> は <code>update</code>・<code>stop</code>・<code>fail</code> を返す</li>
+<li>stdin が端末でなければ 1 行 1 回答で読むので、パイプでも動く</li>
+</ul>
+</div>
+</div>
+<div class="ve-code-block"><pre><code>import { confirm, select, spinner, text } from "tui/prompt"
+
+const name = await text({ message: "Project name", placeholder: "my-app" })
+if (name === null) { process.exit(130) }
+
+const template = await select({
+  message: "Template",
+  items: [{ value: "app", label: "App" }, { value: "api", label: "API" }],
+})
+if (template === null) { process.exit(130) }
+
+const work = spinner({ message: "Installing" })
+work.stop("Installed")</code></pre></div>
+<p>テーマの色の役割は <code>primary</code>・<code>success</code>・<code>destructive</code>・<code>muted</code>・<code>highlight</code>・<code>selected</code>・<code>code</code>・<code>link</code>・<code>heading</code>・<code>border</code>・<code>match</code> の 11 個です。面の色や warning ・ info の役割はないので、同梱スキルのデザインガイドは <code>background</code>・<code>raised</code>・<code>overlay</code> の 3 面を自分で定義し、アクセントは 1 色にするよう勧めています。</p>
+</section>
+
+<section id="agents" aria-labelledby="agents-title">
+<h2 class="sec-head" id="agents-title">08 — エージェントとテスト：同じ部品を MCP とコードから操作する</h2>
+<p><code>runApp</code> に <code>agentServer</code> を渡すと、アプリのコマンドに <code>mcp</code> を付けて起動したプロセスが stdio の MCP サーバになります。MCP サーバ自体は端末を取らず、端末で動いているアプリに Unix ソケットで問い合わせます。</p>
+<div class="ve-code-block"><pre><code>import { runApp, text } from "tui"
+import { agentServer } from "tui/agent"
+
+runApp({
+  view: (frame) =&gt; { text(frame, 0, 0, "Files") },
+  agent: agentServer({
+    name: "files",                                   <span class="c">// `files mcp` が MCP サーバになる</span>
+    allow: (step) =&gt; step.component !== "dialog",   <span class="c">// 各ステップを実行前に判定</span>
+  }),
+})</code></pre></div>
+<figure class="graph-example">
+<svg viewBox="0 0 960 300" role="img" aria-labelledby="agent-svg-title">
+<title id="agent-svg-title">エージェント操作の流れ。MCP クライアントのエージェントが files mcp を stdio で起動し、snapshot または act を呼ぶ。files mcp は一時ディレクトリの tui-agent-UID 配下、所有者だけが開ける 0700 のディレクトリにある最新の .sock に 1 行の JSON を送る。端末で動いているアプリは allow で各ステップを判定し、部品の操作を発生源 agent として実行し、変更と新しいスナップショットを返す。</title>
+<defs><marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="60" width="190" height="90" rx="8"/>
+<text x="105" y="96" text-anchor="middle">エージェント</text>
+<text x="105" y="120" text-anchor="middle" class="small">MCP クライアント</text>
+<rect class="alt" x="280" y="60" width="200" height="90" rx="8"/>
+<text x="380" y="96" text-anchor="middle" class="mono">files mcp</text>
+<text x="380" y="120" text-anchor="middle" class="small">stdio の MCP サーバ</text>
+<rect x="560" y="40" width="390" height="230" rx="8" class="fix"/>
+<text x="755" y="70" text-anchor="middle">端末で動いているアプリ（runApp）</text>
+<text x="580" y="104" class="small">1. allow(step) が ref ・ component ・ label ・ action ・ args を見て判定</text>
+<text x="580" y="134" class="small">2. 部品のアクションまたはキー入力として実行</text>
+<text x="580" y="164" class="small">3. 変更コールバックに source: "agent" が届く</text>
+<text x="580" y="194" class="small">4. 変更一覧と新しいスナップショットを返す</text>
+<text x="580" y="232" class="small">secret の値は "[redacted]"、画面テキストでは # に置換</text>
+<text x="580" y="254" class="small">hidden の部品は一覧に出ず、画面テキストでは空白</text>
+<path d="M200,95 L276,95" marker-end="url(#arr3)"/>
+<path class="back" d="M276,125 L204,125" marker-end="url(#arr3)"/>
+<text x="238" y="86" text-anchor="middle" class="edge-label">tools/call</text>
+<path d="M480,95 L556,95" marker-end="url(#arr3)"/>
+<path class="back" d="M556,125 L484,125" marker-end="url(#arr3)"/>
+<text x="518" y="86" text-anchor="middle" class="edge-label">1 行 JSON</text>
+<text x="380" y="190" text-anchor="middle" class="small">tmpdir/tui-agent-&lt;uid&gt;/&lt;name&gt;/&lt;pid&gt;.sock</text>
+<text x="380" y="212" text-anchor="middle" class="small">ディレクトリは 0700。最新の .sock から試す</text>
+</svg>
+<figcaption><code>agent/serve.ts</code>、<code>agent/agent.ts</code>、公式ドキュメントの Agents ガイドをもとに作図。</figcaption>
+</figure>
+<div class="card-grid">
+<div class="ve-card">
+<h3>snapshot と act</h3>
+<ul>
+<li><code>snapshot</code>：描かれているコンポーネントごとの ref（id）・種類・label・状態・項目・実行できるアクション・フォーカスの有無と、画面のテキスト。</li>
+<li><code>act</code>：<code>{ "ref": "Search", "action": "type", "args": ["read"] }</code> のようなステップを順に実行。どの部品も <code>focus</code>・<code>press</code>・<code>type</code> を持ち、ref なしのステップはフォーカス中の部品に送る。</li>
+<li>アプリが起動していなければ、呼び出しは「起動してください」と返す。</li>
+<li><code>createAgent(app)</code> と <code>agentTools</code> で同じ 2 つを自前のエージェントループに組み込める。</li>
+</ul>
+</div>
+<div class="ve-card">
+<h3>createTestApp</h3>
+<ul>
+<li>端末なしで同じ <code>view</code> と <code>keys</code> を動かす。</li>
+<li><code>press("down")</code>・<code>type()</code>・<code>click(x, y)</code>・<code>input(bytes)</code> で操作し、<code>screen()</code> で行ごとの文字列、<code>cell(x, y)</code> で色や反転などの属性、<code>find("cherry")</code> で文字の位置を得る。</li>
+<li>テストアプリでは <code>frame.fps</code> は常に 0。</li>
+</ul>
+</div>
+</div>
+<div class="ve-code-block"><pre><code>const app = createTestApp({ columns: 20, rows: 3, mouse: true, view })
+assert.deepEqual(app.screen(), [" apple", " banana", " cherry"])
+app.press("down")
+assert.equal(app.cell(1, 1).inverse, true)
+const at = app.find("cherry")
+app.click(at.x, at.y)
+assert.equal(picked, "cherry")</code></pre></div>
+<p>コーディングエージェント向けのスキルも同梱しています。<code>npx skills add vercel-labs/tui</code> で入り、アプリの組み立て方、コンポーネント、キー・貼り付け・マウス、レイアウト、プロンプト、エージェントサーバ、Node と scriptc のビルド、よくある間違いを扱います。スキル内の TypeScript の例はリポジトリの型チェックの対象です。</p>
+</section>
+
+<section id="native" aria-labelledby="native-title">
+<h2 class="sec-head" id="native-title">09 — ネイティブビルドと性能</h2>
+<p>ネイティブ化は <a href="scriptc.html">scriptc</a> が担います。パッケージの <code>exports</code> には <code>scriptc</code> 条件があり、scriptc でビルドするときは <code>dist</code> の JavaScript ではなく TypeScript のソースを読みます。リポジトリの規約（<code>AGENTS.md</code>）は、Node と scriptc で同じ挙動になること、<code>scriptc coverage --fail-on dynamic</code> で動的な箇所がゼロであること、全サンプルと <code>index</code>・<code>agent</code>・<code>prompt</code> が <code>scriptc build --strict</code> で警告なしにビルドできることを求めています。描画・差分・キー読み取りの経路は実行中にメモリを割り当てない決まりです。</p>
+<p>公式ドキュメントの Performance ページの計測値です（200×60 の画面、Apple Silicon、scriptc 0.4.17、Node.js 24.22 ／ 26.4、中央値）。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>項目</th><th class="r">scriptc</th><th class="r">Node.js 24</th><th class="r">Node.js 26</th></tr></thead>
+<tbody>
+<tr><td>起動から最初のフレーム</td><td class="r">1.7 ms</td><td class="r">94 ms</td><td class="r">108 ms</td></tr>
+<tr><td>1 フレームの描画と差分（文字入力）</td><td class="r">0.13 ms</td><td class="r">0.16 ms</td><td class="r">0.16 ms</td></tr>
+<tr><td>1 フレームの描画と差分（スクロール）</td><td class="r">0.24 ms</td><td class="r">0.26 ms</td><td class="r">0.26 ms</td></tr>
+<tr><td>最大メモリ（常駐）</td><td class="r">3.6 MB</td><td class="r">101 MB</td><td class="r">99 MB</td></tr>
+<tr><td>実行に必要なもののサイズ</td><td class="r">1.7 MB</td><td class="r">123 MB</td><td class="r">75 MB</td></tr>
+</tbody>
+</table>
+</div>
+<div class="bar-group">
+<h3>起動から最初のフレーム（ms）</h3>
+<div class="bar-row"><span>scriptc</span><div class="bar-track"><div class="bar-fill native" style="width: 1.6%"></div></div><span class="bar-val">1.7</span></div>
+<div class="bar-row"><span>Node.js 24</span><div class="bar-track"><div class="bar-fill" style="width: 87%"></div></div><span class="bar-val">94</span></div>
+<div class="bar-row"><span>Node.js 26</span><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div><span class="bar-val">108</span></div>
+</div>
+<div class="bar-group">
+<h3>最大メモリ（MB）</h3>
+<div class="bar-row"><span>scriptc</span><div class="bar-track"><div class="bar-fill native" style="width: 3.6%"></div></div><span class="bar-val">3.6</span></div>
+<div class="bar-row"><span>Node.js 24</span><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div><span class="bar-val">101</span></div>
+<div class="bar-row"><span>Node.js 26</span><div class="bar-track"><div class="bar-fill" style="width: 98%"></div></div><span class="bar-val">99</span></div>
+</div>
+<p>1 フレームの描画時間は Node.js でも 0.2 ms 前後で、差が大きいのは起動時間・メモリ・サイズです。キー 1 回で端末に送るのは 46 バイト、全行がスクロールするフレームで約 12 KB です。</p>
+<div class="ve-callout warn"><strong>README と数値が異なる：</strong>README は「起動約 2 ms、最初のフレームまで最大 80 倍速い、バイナリ 2.2 MB（strip 後）、メモリ約 4 MB 対 93 MB」と書いており、Performance ページの表（scriptc 0.4.17 時点）と一致しません。計測条件の違いと見られます。再計測は <code>pnpm bench:node-vs-native</code>、<code>pnpm bench</code>、<code>node benchmarks/start.ts</code> で行えます。</div>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">10 — 導入</h2>
+<ol class="steps">
+<li><h3>サンプルを試す</h3>
+<p>プロジェクトなしで実行できます。一覧を文字で絞り込み、矢印で選んで Enter。96 桁以上の端末では選んだサンプルが一覧の横のペインで動きます。<code>npx tui hello</code> で 1 本を直接実行します。</p>
+<div class="ve-code-block"><pre><code>npx tui</code></pre></div></li>
+<li><h3>プロジェクトを作る</h3>
+<p><code>init</code> が <code>app.ts</code> と、<code>tui</code> と <code>scriptc</code> を依存に持つ <code>package.json</code> を書きます。<code>--example dashboard</code> でサンプルから始められます。</p>
+<div class="ve-code-block"><pre><code>npx tui init my-app
+cd my-app
+npm install
+npm run dev</code></pre></div></li>
+<li><h3>既存のプロジェクトに入れる場合</h3>
+<p><code>package.json</code> に <code>"type": "module"</code> を追加します。ないと Node と scriptc が CommonJS として読み、<code>import</code> で失敗します。npm 11 では scriptc の postinstall の承認が要ります。</p>
+<div class="ve-code-block"><pre><code>npm install tui
+npm install -D scriptc
+npm install-scripts approve scriptc</code></pre></div></li>
+<li><h3>実行とビルド</h3>
+<p>まず Node で動かし、<code>scriptc coverage --fail-on dynamic</code> でネイティブ化できない行がないか確かめてからビルドします。ビルドには clang とリンカが必要です（Debian ／ Ubuntu では <code>clang lld binutils libc6-dev</code>）。</p>
+<div class="ve-code-block"><pre><code>node app.ts
+npx scriptc build app.ts -o app
+./app</code></pre></div></li>
+</ol>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
+<ul>
+<li><strong>実験段階：</strong>Vercel Labs の実験的プロジェクトで、1.0 までに API が変わると明記されています。公開 API は JSDoc の <code>@stable</code> ／ <code>@experimental</code> で区別する決まりですが、確認時点では <code>@stable</code> の付いたものはなく、すべて <code>@experimental</code> です。</li>
+<li><strong>npm の名前の履歴：</strong>npm の <code>tui</code> には以前の別パッケージの 0.1.0 と 1.0.0 があります。バージョンを固定するときは 0.2.0 以降を指定します。</li>
+<li><strong>Node.js 24 以上が前提：</strong>TypeScript を直接実行する Node の機能を使います。ネイティブビルドには clang とリンカが必要です。</li>
+<li><strong>状態の消え方：</strong>条件付きで描かなかったコンポーネントは状態を失います。制御された <code>value</code> を渡すなら、変更コールバックで必ず更新します。</li>
+<li><strong>自動では再描画しない：</strong><code>fps</code> なしではタイマーや Promise の結果は画面に出ません。<code>app.redraw()</code> を呼びます。</li>
+<li><strong>描画順とフォーカス：</strong>最初に描いたフォーカス可能な部品がフォーカスを取ります。入力欄は一覧より先に描きます。</li>
+<li><strong>マウスと端末の選択：</strong><code>mouse</code> を有効にすると、多くの端末で文字選択に Shift（iTerm2 と Terminal.app は Option）が必要になります。Terminal.app でホイールを矢印として使うには、プロファイルの「Scroll alternate screen」設定が要ります。</li>
+<li><strong>エージェントに渡す権限：</strong><code>act</code> はユーザーと同じ操作ができます。<code>allow</code> で危険な部品やアクションを止め、パスワード欄などには <code>agent: "secret"</code> を付けます。</li>
+<li><strong>画像表示の範囲：</strong>画像そのものを表示するのは kitty と Ghostty（kitty グラフィックスのプレースホルダ対応）だけで、tmux や screen の中では使いません。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/vercel-labs/tui">vercel-labs/tui</a> — README.md、CHANGELOG.md、AGENTS.md、<code>skills/tui/SKILL.md</code>、<code>packages/tui/package.json</code></li>
+<li><code>packages/tui/src/</code> の <code>app/app.ts</code>、<code>cells/cells.ts</code>、<code>cells/renderer.ts</code>、<code>terminal/terminal.ts</code>、<code>terminal/keys.ts</code>、<code>primitive/primitive.ts</code>、<code>agent/agent.ts</code>、<code>agent/serve.ts</code>、<code>draw/image.ts</code></li>
+<li><a href="https://tui-sdk.dev/docs/quick-start">tui-sdk.dev</a> のドキュメント（リポジトリの <code>apps/docs/content/docs/</code>）— Installation、Rendering Model、Components、Agents、Performance</li>
+<li>関連ページ：<a href="scriptc.html">scriptc</a>、<a href="ink.html">Ink</a>、<a href="opentui.html">OpenTUI</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-08 · ソース: <a href="https://github.com/vercel-labs/tui/tree/ac52085">ac52085</a>（2026-12-07）、パッケージ 0.3.0。原文は英語で、本ページの引用・要約は日本語訳です。ビルドや計測は実行しておらず、ソースとドキュメントの記述にもとづきます。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
