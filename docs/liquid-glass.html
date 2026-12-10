@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liquid Glass UI — 背後のページを WebGL2 で屈折させる React のガラスコンポーネント集</title>
+  <meta name="description" content="bilalgursen/liquid-glass の解説。ページの DOM を Canvas2D に写してテクスチャにし、共有の WebGL2 コンテキストと GLSL シェーダで屈折・フロスト・光を描く React 19 + Tailwind v4 のガラス UI キット。描画の仕組み、動詞ごとのコンポーネント、エンジンの規則、写し取りの限界、shadcn での導入、画面の組み方、AI エージェント向け資料、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Liquid Glass UI — 背後のページを WebGL2 で屈折させる React のガラスコンポーネント集">
+  <meta property="og:description" content="bilalgursen/liquid-glass の解説。ページの DOM を Canvas2D に写してテクスチャにし、共有の WebGL2 コンテキストと GLSL シェーダで屈折・フロスト・光を描く React 19 + Tailwind v4 のガラス UI キット。描画の仕組み、動詞ごとのコンポーネント、エンジンの規則、写し取りの限界、shadcn での導入、画面の組み方、AI エージェント向け資料、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/liquid-glass.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Liquid Glass UI — 背後のページを WebGL2 で屈折させる React のガラスコンポーネント集">
+  <meta name="twitter:description" content="bilalgursen/liquid-glass の解説。ページの DOM を Canvas2D に写してテクスチャにし、共有の WebGL2 コンテキストと GLSL シェーダで屈折・フロスト・光を描く React 19 + Tailwind v4 のガラス UI キット。描画の仕組み、動詞ごとのコンポーネント、エンジンの規則、写し取りの限界、shadcn での導入、画面の組み方、AI エージェント向け資料、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.48 0.12 158);
+      --chart-2: oklch(0.64 0.14 58);
+      --chart-3: oklch(0.38 0.1 158);
+      --chart-4: oklch(0.74 0.09 90);
+      --chart-5: oklch(0.58 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #1f5a45;
+      --font-body: 'Instrument Sans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'DM Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.13 158);
+        --chart-2: oklch(0.8 0.12 62);
+        --chart-3: oklch(0.86 0.09 158);
+        --chart-4: oklch(0.8 0.09 90);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #a8e6c8;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.48 0.12 158 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.13 158 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child, .card-grid ul:last-child { margin-bottom: 0; }
+    .showcase { margin: 1.25rem 0; }
+    .showcase img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #000; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .bar-row { display: grid; grid-template-columns: 9rem 1fr 5.5rem; gap: .75rem; align-items: center; margin: .5rem 0; font-size: .875rem; }
+    .bar-track { height: .9rem; background: var(--muted); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--chart-2); border-radius: 999px; min-width: 3px; }
+    .bar-fill.native { background: var(--chart-1); }
+    .bar-val { font-family: var(--font-mono); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-group { margin: 1rem 0 1.5rem; }
+    .bar-group h3 { font-size: .9375rem; margin: 0 0 .35rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+      .bar-row { grid-template-columns: 1fr 4.5rem; }
+      .bar-row .bar-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Liquid Glass UI</div>
+<a href="#overview">概要</a>
+<a href="#architecture">描画の仕組み</a>
+<a href="#components">コンポーネント</a>
+<a href="#engine">エンジンの規則</a>
+<a href="#snapshot">ページの写し取り</a>
+<a href="#start">導入と使い方</a>
+<a href="#layout">画面を組むときの決まり</a>
+<a href="#ai">AI エージェント向け</a>
+<a href="#repo">リポジトリと開発</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Liquid Glass UI</h1>
+<p class="subtitle">bilalgursen/liquid-glass · React 19 + Tailwind CSS v4 · WebGL2 · shadcn レジストリで配布（ファイルをコピーする方式）· 挙動は UI SDK（ベータ）· ドキュメント英語・トルコ語 · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 背後のページを実際に屈折させるガラスのコンポーネント集</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">REACT · WEBGL2 · GLSL · SHADCN REGISTRY · UI SDK</span>
+<p class="hero-title"><strong>ボタンやスイッチの 1 つ 1 つが、背後のページを曲げて映す WebGL のレンズとして描かれ、ばねの物理で膨らみ・伸び・溶け合う。</strong></p>
+<p>Liquid Glass UI は Bilal Abdullah Gürşen 氏が個人で作っている React 用のガラス UI キットです。<code>backdrop-filter</code> でぼかすだけの「グラスモーフィズム」ではなく、ページの DOM を Canvas2D に描き写してテクスチャにし、GLSL のシェーダで屈折・色収差・フロスト・縁の映り込みを計算します。描いたガラスは各コンポーネントが持つ 2D の <code>&lt;canvas&gt;</code> に転写されます。</p>
+<p>各コンポーネントは 1 つの動詞で名付けられています（押す＝Press、溶け合う＝Merge、移動する＝Travel など）。npm パッケージではなく shadcn CLI でソースファイルをプロジェクトにコピーして使い、作者は「ファイルは一字一句そのまま使い、シェーダや定数を書き換えない」ことを強く求めています。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">21</div><div class="ve-kpi-card__label">README の一覧に載るコンポーネント（確認時点）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1</div><div class="ve-kpi-card__label">ページ全体で共有する WebGL2 コンテキスト</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">0</div><div class="ve-kpi-card__label">エンジン（engine.ts）の依存パッケージ</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">3.2.12</div><div class="ve-kpi-card__label">確認時点の最新リリース（2026-12-10）</div></div>
+</div>
+<p>リポジトリの最初のコミットは 2026-10-30（0.1.0「First preview」）で、1.0.0 が 2026-11-18、ボタン同士が近づくと溶け合う 2.0.0 が 11-24、ページ全体を色の帯でめくる Sweep の 3.0.0 が 12-03、日付ピッカー Date Reel の 3.2.0 が 12-08 と、約 6 週間で 3 回メジャーバージョンが上がっています。GitHub のスターは確認時点で約 5,000 です。</p>
+<p class="source-note">関連ページ：<a href="liquid-dom.html">Liquid DOM</a>（WebGPU でリキッドグラスを描く別のプロジェクト）、<a href="shadcn-ui-blocks.html">shadcn-ui-blocks</a></p>
+</section>
+
+<section id="architecture" aria-labelledby="architecture-title">
+<h2 class="sec-head" id="architecture-title">02 — 描画の仕組み：ページを写し、1 つの GPU コンテキストで全部のガラスを描く</h2>
+<p>WebGL のシェーダはページのピクセルを直接読めません。そこで <code>dom-snapshot.ts</code> がガラスの背後にある DOM を Canvas2D に描き直し、それをテクスチャとして渡します。描画はページ全体で 1 つだけ作る WebGL2 コンテキスト（<code>getGlassEngine()</code>）が受け持ち、ガラスの数だけコンテキストを作ってブラウザの上限に当たることを避けています。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 440" role="img" aria-labelledby="arch-svg-title">
+<title id="arch-svg-title">Liquid Glass UI の描画の流れ。左のページの DOM を dom-snapshot が Canvas2D に描き写し、テクスチャとして共有 WebGL2 エンジンに渡す。エンジンは各ガラスのレンズ形状とばねを受け取り、GLSL シェーダで屈折・フロスト・縁の映り込み・光を描き、結果を各コンポーネントの 2D canvas にコピーする。下段では、キーボード・フォーカス・フォーム・ARIA を UI SDK が担当し、ポインタとばねはキット側が持つ。WebGL2 がない場合は CSS の見た目にフォールバックする。</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+<marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none;"/></marker>
+</defs>
+<text x="10" y="24" class="small">描画：ページ → ガラス</text>
+<rect x="10" y="40" width="170" height="90" rx="8"/>
+<text x="95" y="74" text-anchor="middle">ページの DOM</text>
+<text x="95" y="96" text-anchor="middle" class="small">背景・文字・画像・</text>
+<text x="95" y="114" text-anchor="middle" class="small">SVG・canvas・video</text>
+<rect class="fix" x="225" y="40" width="200" height="90" rx="8"/>
+<text x="325" y="74" text-anchor="middle" class="mono">dom-snapshot.ts</text>
+<text x="325" y="96" text-anchor="middle" class="small">Canvas2D に描き写す</text>
+<text x="325" y="114" text-anchor="middle" class="small">（ブラウザの描画ではない）</text>
+<rect class="fix" x="470" y="40" width="250" height="150" rx="8"/>
+<text x="595" y="70" text-anchor="middle" class="mono">engine.ts（共有 WebGL2）</text>
+<text x="490" y="98" class="small">GLSL レンズ：屈折・色収差</text>
+<text x="490" y="120" class="small">フロスト（32 タップのガウス）</text>
+<text x="490" y="142" class="small">縁の映り込み・押下の光</text>
+<text x="490" y="164" class="small">ばね・溶け合い（距離場の和）</text>
+<text x="490" y="184" class="small">静止中はループを止める</text>
+<rect x="765" y="40" width="185" height="150" rx="8"/>
+<text x="857" y="74" text-anchor="middle">各コンポーネントの</text>
+<text x="857" y="96" text-anchor="middle" class="mono">2D &lt;canvas&gt;</text>
+<text x="857" y="126" text-anchor="middle" class="small">結果をコピー</text>
+<text x="857" y="148" text-anchor="middle" class="small">ホストの最初の子</text>
+<path d="M180,85 L221,85" marker-end="url(#arr)"/>
+<path d="M425,85 L466,85" marker-end="url(#arr)"/>
+<text x="446" y="32" text-anchor="middle" class="edge-label">テクスチャ</text>
+<path d="M720,115 L761,115" marker-end="url(#arr)"/>
+<rect class="dash" x="470" y="215" width="250" height="60" rx="8"/>
+<text x="595" y="241" text-anchor="middle" class="small">各ガラスの GlassView：</text>
+<text x="595" y="262" text-anchor="middle" class="small">step()（ばね）と lens()（形）を渡す</text>
+<path d="M595,215 L595,194" marker-end="url(#arr)"/>
+<text x="10" y="320" class="small">挙動：入力 → 状態</text>
+<rect class="alt" x="10" y="335" width="300" height="90" rx="8"/>
+<text x="160" y="365" text-anchor="middle" class="mono">@ui-sdk/react</text>
+<text x="160" y="388" text-anchor="middle" class="small">キーボード・フォーカス・フォーム</text>
+<text x="160" y="408" text-anchor="middle" class="small">配置・ARIA・状態</text>
+<rect class="alt" x="355" y="335" width="270" height="90" rx="8"/>
+<text x="490" y="365" text-anchor="middle">キット側</text>
+<text x="490" y="388" text-anchor="middle" class="small">ポインタ・ドラッグ・ばね</text>
+<text x="490" y="408" text-anchor="middle" class="small">（スイッチのつまみ・スライダのレンズ）</text>
+<path class="in" d="M310,380 L351,380" marker-end="url(#arr2)"/>
+<path class="in" d="M625,380 L700,380 L700,279" marker-end="url(#arr2)"/>
+<rect class="dash" x="740" y="335" width="210" height="90" rx="8"/>
+<text x="845" y="365" text-anchor="middle">WebGL2 なし／失われた</text>
+<text x="845" y="388" text-anchor="middle" class="small">→ 各コンポーネントの</text>
+<text x="845" y="408" text-anchor="middle" class="small">プレーンな CSS の見た目</text>
+</svg>
+<figcaption><code>engine.ts</code>、<code>dom-snapshot.ts</code>、<code>glass-layer.tsx</code> 冒頭のコメントと <code>AGENTS.md</code> をもとに作図。</figcaption>
+</figure>
+<div class="card-grid">
+<div class="ve-card">
+<h3>負荷を抑える決まり（engine.ts 冒頭）</h3>
+<ul>
+<li>描画ループが回るのは、ばねが動いている間、ガラスが dirty な間、光が変わっている間だけ。静止すると完全に止まる。</li>
+<li>画面外のガラスは描かない。キャンバスにあるものと同じになるフレームも GPU に送らない。</li>
+<li>描くフレームでも、変わった部分だけを送る。</li>
+<li>面積の大きいガラスのフロストは、縮小した画像で先に計算しておき（<code>FROST_PASS</code>）、縁の近くだけ本計算する。</li>
+<li><code>prefers-reduced-motion</code> ではすべてのばねを目標値で止める。</li>
+</ul>
+</div>
+<div class="ve-card">
+<h3>ガラスの載せ方（GlassLayer）</h3>
+<ul>
+<li>位置指定されたホスト要素に <code>data-glass-host</code> を付け、最初の子に <code>&lt;GlassLayer&gt;</code> を置く。</li>
+<li>最初のフレームが描けるまではホスト自身の CSS（背景・枠線・影）を見せ、描けたら <code>data-glass-ready</code> を付けてそれらを消す。</li>
+<li>透明なガラス（<code>material="clear"</code>）は仕上がった色から <code>data-glass-tone="light" | "dark"</code> を付け、文字色の切り替えに使う。</li>
+<li>ホストの大きさを自分で動かすときは、毎フレーム <code>glass-measure</code> イベントを送るか、<code>engine.drive(step)</code> にばねを渡す。</li>
+</ul>
+</div>
+</div>
+<div class="ve-callout"><strong>スライダ・スイッチ・チェックボックスだけは別のレンダラ：</strong><code>controls/</code> の <code>RangeSlider</code>・<code>Switch</code>・<code>Checkbox</code> は最初期のプレビューの見た目を保つため、<code>controls/glass/runtime.ts</code> という専用の WebGL2 レンダラを持っています。もとは three.js（WebGPURenderer の WebGL バックエンドと TSL のノードグラフ）で書かれたもので、three.js が生成した GLSL を文ごとそのまま移植しています。現在は three.js への依存はありません。</div>
+</section>
+
+<section id="components" aria-labelledby="components-title">
+<h2 class="sec-head" id="components-title">03 — コンポーネント：1 つの動詞に 1 つ</h2>
+<p>README は「重なりがないので 1 秒で選べる」としています。「UI SDK が必要」の列が ○ のものは <code>@ui-sdk/core</code> と <code>@ui-sdk/react</code> を使い、それ以外は npm 依存がありません。<code>shadcn add</code> の項目名は <code>glass-</code> を外した名前です（<code>/r/button.json</code> など）。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>動詞</th><th>コンポーネント</th><th>何をするか</th><th>UI SDK</th></tr></thead>
+<tbody>
+<tr><td>Press</td><td><code>GlassButton</code></td><td>ポインタの下で膨らむ透明／色付きのボタン。<code>asChild</code> で自分の <code>&lt;Link&gt;</code> に載せる</td><td>○</td></tr>
+<tr><td>Merge</td><td><code>GlassActionButton</code></td><td>非同期処理のボタン。矢印が別の水滴として浮き、押すと本体に溶け込み、Deploying… → Deployed ✓ の間くっついたまま</td><td></td></tr>
+<tr><td>Travel</td><td><code>GlassTabs</code></td><td>選択がレンズとして移動するセグメントコントロール。自前の Radix Tabs 用に <code>GlassLens</code> も付属</td><td>○</td></tr>
+<tr><td>Flow</td><td><code>GlassBadge</code></td><td>文字がガラスの中を流れる 1 語のバッジ</td><td></td></tr>
+<tr><td>Drag</td><td><code>GlassSlideToConfirm</code></td><td>つまみを端まで引いて 1 つの操作を実行する。途中で離すと戻る</td><td></td></tr>
+<tr><td>Hold</td><td><code>GlassCard</code></td><td>中身を載せるフロストガラスのカード。縁が背後を曲げる。動く背景には <code>live</code></td><td></td></tr>
+<tr><td>Share</td><td><code>GlassButtonGroup</code></td><td>関連する操作を 1 枚のガラスにまとめるツールバー。Tab は 1 回、項目間は矢印キー</td><td>○</td></tr>
+<tr><td>Open</td><td><code>GlassDropdownMenu</code></td><td>ボタン（またはボタングループ全体）から 1 枚のガラスとして膨らみ出るメニュー</td><td>○</td></tr>
+<tr><td>Unfold</td><td><code>GlassPopover</code></td><td>ボタンがその場で広がってできる小さな面</td><td>○</td></tr>
+<tr><td>Grow</td><td><code>GlassMenu</code></td><td>任意の向きに育つメニュー。サブメニュー・チェック・ラジオ・グループ・ショートカット</td><td>○</td></tr>
+<tr><td>Rise</td><td><code>GlassDialog</code></td><td>ページを暗くして浮かぶフロストガラスの窓。<code>alert</code> で必ず答えさせる質問</td><td>○</td></tr>
+<tr><td>Expand</td><td><code>GlassAccordion</code></td><td>錠剤形の項目が 1 つずつカードに開く。<code>variant="tiles"</code> はタイルが分かれて 1 つが開く Q&amp;A 形式（README の表では動詞が Part）</td><td>○</td></tr>
+<tr><td>Arrive</td><td><code>GlassToaster</code></td><td>トースト。出る場所に向かってページが傾き、離すと波紋が広がる。重なりを押すと一覧に開く</td><td>○</td></tr>
+<tr><td>Spin</td><td><code>GlassDateReel</code></td><td>ドラムのように回るホイールの日時ピッカー。各ホイールは UI SDK の Date Input の 1 区切り</td><td>○</td></tr>
+<tr><td>Turn</td><td><code>sweepPage</code></td><td>コンポーネントではなく関数。色の帯がページを横切り、その後ろに次のページが現れる</td><td></td></tr>
+<tr><td>Slide</td><td><code>RangeSlider</code></td><td>押さえている間、ガラスのつまみが広いレンズに開いてトラックを曲げる</td><td>○</td></tr>
+<tr><td>Flip</td><td><code>Switch</code></td><td>トラックを渡る途中でつまみが透明なガラスに膨らむ</td><td>○</td></tr>
+<tr><td>Tick</td><td><code>Checkbox</code></td><td>静止中も透明なガラスのキャップを被ったチェックボックス</td><td>○</td></tr>
+<tr><td>Find</td><td><code>GlassSearch</code></td><td>複数の層を同時に探す検索欄。空のときは層が水滴として端から芽を出し、入力すると下に結果へ育つ</td><td>○</td></tr>
+<tr><td>Type</td><td><code>GlassInput</code></td><td>文字がある間だけクリアボタンが水滴としてちぎれ出る入力欄。検証に失敗すると揺れてメッセージがせり上がる</td><td>○</td></tr>
+<tr><td>Stretch</td><td><code>GlassSelect</code></td><td>伸びてちぎれる首でボタンとつながったまま一覧が膨らむセレクト。自前のメニュー用に <code>GlassPopup</code> も付属</td><td>○</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>sweepPage</code> の帯は Jakub Antalik 氏の Distortion Waves（タイムラインとシェーダを MIT 表記ごと取り込み）で、WebGL2 がない環境では glimm（glimm.dev）の帯を移植したものが代わりに流れます。サイトのテーマ切り替えも同じ <code>sweepPage</code> で、別のパレットを渡しています。</p>
+</section>
+
+<section id="engine" aria-labelledby="engine-title">
+<h2 class="sec-head" id="engine-title">04 — エンジンの規則：光・引っ張り・溶け合い</h2>
+<p>見た目と動きはエンジンの定数で決まり、コンポーネントは「自分が何か」を宣言するだけです。<code>AGENTS.md</code> は、これらの定数やばねの値を気軽に調整しないよう繰り返し書いています。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>規則（定数）</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>LIGHT</code></td><td>押下中、押した点からガラス全体が内側から明るくなる。押している間はポインタが動いてもその点に留まり、離すと沈む。ホバーだけでは光らない。値は Glass HQ の liquid-glass 0.0.2（MIT）から</td></tr>
+<tr><td><code>GLOW</code></td><td>ボタン（<code>button: true</code> の View）だけが受ける、押した場所から差し込む光。色は塗らず、輝度 L を L^(1/(1+amount)) にして明るくするので黒は黒、白は白のまま</td></tr>
+<tr><td><code>GLOW.select</code></td><td>選択肢（option、メニュー項目、<code>data-glass-item</code>／<code>data-glass-pick</code>）を持つ面で、押された選択肢の周りに出る広く柔らかい光</td></tr>
+<tr><td><code>PULL</code></td><td>押さえたまま引くと、ボタンがポインタを少し追いかけて引き伸ばされ、離すとゲルのように戻る。72 px 以下の小さいガラスは押した点から追い、大きいガラスはポインタが縁を越えた分だけ動く。Glass HQ の liquid-glass から</td></tr>
+<tr><td><code>COHESION</code></td><td>近づいたガラス同士が距離場の滑らかな和集合で 1 つに溶け合う（2.0.0 で追加）。境界の柔らかさは低いほうの高さ × 1.2、2〜6 px。Liquid Glass Studio（MIT）の融合を移植</td></tr>
+<tr><td><code>BUD</code></td><td>本体の端から複数の水滴が鎖のように芽を出してちぎれる動き（GlassSearch の層）</td></tr>
+<tr><td><code>SPRINGS</code></td><td>ホバー時の幅と高さを位相のずれたばねで揺らし、水滴のように震わせる。水滴が離れるときは遅く 1 回だけ行き過ぎ、戻るときは速い</td></tr>
+<tr><td>テンポ</td><td><code>setGlassTempo('quick')</code> でページ全体を Emil Kowalski 氏のタイミングに切り替える。コンポーネントごとの <code>tempo</code> で上書きできる</td></tr>
+</tbody>
+</table>
+</div>
+<p>レンズの曲げ方には、縁で中心向きに曲げる放射状の方式（以前の SVG カードの再現）と、Glisse（0kzh/glisse、MIT）のベゼルの式 <code>bend × (1 − √((2 − x) x))</code> を使う方式があり、<code>GlassLens</code> 型の <code>refraction.radial</code>／<code>refraction.bezel</code> で選びます。</p>
+<div class="ve-callout"><strong>自前のアニメーションはエンジンのフレームで動かす：</strong>ガラスのホストの大きさや位置を自分で動かす場合、独自の <code>requestAnimationFrame</code> ループで書くと、ガラスが描かれた後に走るため、ガラスが 1 フレーム前の形を表示します。<code>engine.drive(step)</code> に渡すと、各フレームの最初、計測と描画の前に呼ばれます。</div>
+</section>
+
+<section id="snapshot" aria-labelledby="snapshot-title">
+<h2 class="sec-head" id="snapshot-title">05 — ページの写し取り：ガラスに映るもの、映らないもの</h2>
+<p>ガラスに映るのはブラウザが描いた画面ではなく、<code>dom-snapshot.ts</code> が CSS を読んで描き直した近似です。背後に置く要素によっては、画面とガラスの中身が一致しません。</p>
+<div class="card-grid">
+<div class="ve-card">
+<h3>描けるもの</h3>
+<ul>
+<li>背景色、グラデーション、背景画像（サイズ・位置・リピート）</li>
+<li>角丸の枠線（3.2.12 から辺ごとの幅・スタイル・色を描き分ける）</li>
+<li>文字、インライン SVG のアイコン</li>
+<li>canvas、img、video（<code>object-fit</code> を含む）</li>
+<li><code>backdrop-filter</code> のぼかし</li>
+<li>重なり順：負の z-index → 内容 → 位置指定 → 正の z-index</li>
+</ul>
+</div>
+<div class="ve-card">
+<h3>描けないもの</h3>
+<ul>
+<li>影（<code>box-shadow</code>）</li>
+<li>conic グラデーション、マスク</li>
+<li>回転、CSS フィルタ</li>
+<li><code>::before</code>／<code>::after</code></li>
+<li>CORS を許可していない別オリジンの画像（WebGL のテクスチャにできなくなるため省く）</li>
+</ul>
+</div>
+</div>
+<p>スクロールのときはサイズや色を読み直さず、レイヤーを描き直すだけにします（<code>GlassView.repaint</code>）。静止したページの上を移動するガラスには <code>slack</code> を与え、余白込みで写しておくことで、移動中に写し直さないようにしています。</p>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">06 — 導入と使い方</h2>
+<p>前提は React 19、Tailwind CSS v4、ソースフォルダへの <code>@/</code> エイリアスです。全部入れるなら <code>liquid-glass</code>、1 つだけなら項目名（<code>button</code>・<code>select</code> など）を指定します。SKILL.md は shadcn CLI のバージョンを固定し、<code>@latest</code> を使わないよう指示しています。</p>
+<div class="ve-code-block"><pre><code>npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/liquid-glass.json
+<span class="c"># 1 つだけ入れる場合</span>
+npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/&lt;item&gt;.json</code></pre></div>
+<p>CLI を使わずに <code>src/components/liquid-glass/</code> をそのまま <code>components/liquid-glass/</code> へコピーしても構いません。UI SDK を使うコンポーネントは <code>@ui-sdk/core</code> と <code>@ui-sdk/react</code> を同じ厳密なバージョン（確認時点では <code>0.1.0-beta.13</code>）で入れます。</p>
+<div class="ve-code-block"><pre><code>import { GlassActionButton, GlassButton, GlassTabs } from '@/components/liquid-glass'
+<span class="c">// インデックスにないものは各ファイルから読み込む</span>
+import { GlassSelect } from '@/components/liquid-glass/glass-select'
+
+<span class="c">// 透明なガラスは背後を曲げ、色付きは背景クラスの色になる</span>
+&lt;GlassButton&gt;Get started&lt;/GlassButton&gt;
+&lt;GlassButton material="tinted" className="bg-sky-500 text-white"&gt;Save&lt;/GlassButton&gt;
+&lt;GlassButton asChild&gt;&lt;Link href="/docs"&gt;Read the docs&lt;/Link&gt;&lt;/GlassButton&gt;
+
+<span class="c">// 本物の処理の Promise を渡す（タイマーでごまかさない）</span>
+&lt;GlassActionButton material="tinted" className="bg-neutral-900 text-white"
+  pendingLabel="Deploying" successLabel="Deployed" onAction={deploy}&gt;
+  Deploy
+&lt;/GlassActionButton&gt;
+
+&lt;GlassTabs aria-label="Range" value={v} onValueChange={setV}
+  options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]} /&gt;</code></pre></div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>決まり</th><th>理由（SKILL.md より）</th></tr></thead>
+<tbody>
+<tr><td>インデックス（<code>@/components/liquid-glass</code>）から読み込めるのは Button・ActionButton・Tabs・Badge・SlideToConfirm・Card・ButtonGroup と部品だけ</td><td>それ以外は各ファイルから読み込む</td></tr>
+<tr><td><code>onAction</code>／<code>onConfirm</code> には処理そのものの Promise を返す</td><td>ガラスが本物の進行を表示する。reject するとスライドのつまみが戻り <code>errorLabel</code> を出す</td></tr>
+<tr><td>カスタマイズは公開 props、<code>className</code>（<code>bg-*</code>・<code>text-*</code>・サイズ・位置）、<code>--glass-tint</code> 変数だけ</td><td>ファイルは一字一句そのまま使う前提</td></tr>
+<tr><td>WebGL2 の有無や reduced motion で分岐するフォールバックを自分で書かない</td><td>コンポーネント側がすでに CSS の見た目に戻る</td></tr>
+<tr><td>ボタングループの中に <code>GlassButton</code> を入れず、<code>GlassButtonGroupItem</code> を使う</td><td>グループ全体が 1 枚のガラスで、項目はただのボタン</td></tr>
+<tr><td>ダイアログの窓そのものをスクロールさせず、子要素に <code>min-h-0 overflow-y-auto</code></td><td>窓は Apple の HIG のアラートに合わせてレイアウトされている</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="layout" aria-labelledby="layout-title">
+<h2 class="sec-head" id="layout-title">07 — 画面を組むときの決まり</h2>
+<p>SKILL.md と <code>references/layout.md</code> は、コントロールを 1 つ置くだけでなく、エディタや設定画面を丸ごと組むときの規則を定めています。ガラスはコントロールにだけ使い、サイドバーやインスペクタは普通の要素にします。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>行の高さ</th><th>Button ・ ActionButton ・ ButtonGroup</th><th>Tabs</th><th>SlideToConfirm</th><th>Select ・ Search</th></tr></thead>
+<tbody>
+<tr><td>32px</td><td><code>sm</code></td><td>—（<code>sm</code> は 36px）</td><td>—</td><td>—</td></tr>
+<tr><td>40px</td><td><code>md</code></td><td><code>md</code></td><td><code>sm</code></td><td>—</td></tr>
+<tr><td>48px</td><td><code>lg</code></td><td><code>lg</code></td><td><code>md</code></td><td>常に 48px（<code>size</code> なし）</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>ボタンの間隔は 8px 以上：</strong>ガラスのボタン同士は 6px 未満に近づくと溶け合って 1 つの塊になります。まとめたい操作は <code>GlassButtonGroup</code> に入れます。</li>
+<li><strong>透明なガラスには曲げるものを置く：</strong>無地の平らな面の上では灰色の錠剤に見えるので、<code>material="tinted"</code> と <code>bg-*</code> を使います。</li>
+<li><strong>1 行は 1 つの高さ：</strong>コントロールを <code>scale-90</code> や <code>h-9</code> で縮めず、行に合う <code>size</code> を選びます。</li>
+<li><strong>操作はアイコン、選択肢は言葉：</strong>キットはアイコンを同梱しません。例では Hugeicons を使っています。アイコンだけのボタンには <code>aria-label</code> を付けます。</li>
+<li><strong>Action Button は 1 画面に 1 つ、ページ全体をめくる <code>sweep</code> はアプリに 1 つ。</strong></li>
+</ul>
+</section>
+
+<section id="ai" aria-labelledby="ai-title">
+<h2 class="sec-head" id="ai-title">08 — AI エージェント向けの資料</h2>
+<p>このリポジトリはエージェントにキットを「再実装させない」ことを前提に作られています。シェーダを書いたり、別ライブラリに移植したり、識別子を訳したりせず、ファイルを入れて props で使うよう指示します。</p>
+<div class="card-grid three">
+<div class="ve-card">
+<h3>Agent Skill</h3>
+<p><code>npx skills add bilalgursen/liquid-glass</code> で <code>skills/liquid-glass/</code> を入れます。動詞で選ぶ表、インポート元、組み合わせ方、仕上げ前の確認表（Before → After）を持ちます。</p>
+</div>
+<div class="ve-card">
+<h3>llms.txt</h3>
+<p>ドキュメントサイトの <code>/llms.txt</code>、全ページをまとめた <code>/llms-full.txt</code>、ページごとの Markdown（<code>/docs/&lt;page&gt;.md</code>）があります。ビルド時に <code>scripts/ai-files.ts</code> が生成します。</p>
+</div>
+<div class="ve-card">
+<h3>references/</h3>
+<p><code>components.md</code> は各デモの正確なソースと props 表。デモの見出し・ラベル・URL は差し替える前提のサンプルです。<code>layout.md</code> は画面全体の組み方とエディタの例です。</p>
+</div>
+</div>
+</section>
+
+<section id="repo" aria-labelledby="repo-title">
+<h2 class="sec-head" id="repo-title">09 — リポジトリと開発</h2>
+<p>リポジトリはキット本体と、英語・トルコ語のドキュメントサイトを兼ねています。サイトは TanStack Start と Vite で作られ、全ページを両言語でプリレンダーして Cloudflare Pages に置きます。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>パス</th><th>中身</th></tr></thead>
+<tbody>
+<tr><td><code>src/components/liquid-glass/</code></td><td>キット本体。利用者のプロジェクトにそのままコピーされるため、ファイル間は相対インポートのみ（<code>#/</code> や <code>@/</code> があるとビルドが失敗する）で、<code>"use client"</code> を残す</td></tr>
+<tr><td><code>src/docs/content.ts</code></td><td>ドキュメントの唯一の元データ。英語とトルコ語のページ、props 表、レジストリ項目、変更履歴 <code>RELEASES</code></td></tr>
+<tr><td><code>src/docs/demos/*.tsx</code></td><td>ライブのデモ。ページに表示するコードはこのファイルそのもの</td></tr>
+<tr><td><code>scripts/ai-files.ts</code></td><td><code>llms.txt</code>、ページごとの Markdown、shadcn レジストリ（<code>/r/*.json</code>）、<code>skills/liquid-glass/references/components.md</code> を生成</td></tr>
+<tr><td><code>src/site/</code>、<code>src/routes/</code></td><td>サイトの外枠。ガラスはプレビュー、コンポーネント一覧、ランディングのスライド 1 つにだけ使う</td></tr>
+<tr><td><code>perf/</code></td><td>Chrome DevTools Protocol で計測する道具。スマートフォン相当（393 × 780、CPU 6 倍遅延）で Sweep を新旧比較し、ページの写し取り（<code>drawDom</code>）・アップロード・遅れたフレームを数える</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-code-block"><pre><code>pnpm install
+pnpm dev     <span class="c"># Vite の開発サーバ</span>
+pnpm build   <span class="c"># 英語・トルコ語で全ページをプリレンダー、llms.txt・Markdown・レジストリを生成</span></code></pre></div>
+<p>バージョンは 2 段階で、コンポーネントを追加したときだけマイナーを上げ、修正・新しい props・例の追加はパッチです。変更は必ず <code>RELEASES</code> に英語とトルコ語で書く決まりです。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">10 — 注意点</h2>
+<ul>
+<li><strong>UI SDK がベータ：</strong>多くのコンポーネントが依存する <code>@ui-sdk/core</code>／<code>@ui-sdk/react</code> は <code>0.1.0-beta</code> 系です。2 つを同じ厳密なバージョンに固定し、一緒に上げる必要があります。</li>
+<li><strong>変更の速さ：</strong>約 6 週間でメジャーが 3 回上がり、ほぼ毎日パッチが出ています。コピーしたファイルは自動では更新されないため、更新するときはフォルダごと入れ直すことになります。</li>
+<li><strong>ファイルを編集できない前提：</strong>見た目はシェーダとばねの厳密な定数で決まり、作者はデモと同じ見た目になることを約束する代わりに改変しないことを求めています。デザインシステムに合わせて細部を変えたいプロジェクトには向きません。</li>
+<li><strong>写し取りの限界：</strong>背後に影・マスク・回転・CSS フィルタ・疑似要素・CORS のない別オリジン画像があると、ガラスに映る中身が実際の画面と食い違います。デモの背景もこれに合わせて単色の DOM だけで作られています。</li>
+<li><strong>GPU と CPU の負荷：</strong>静止中はループが止まりますが、動いている間はページの写し取りと GPU への転送が発生します。作者自身が、ガラスを動かす変更はスマートフォン相当の条件で <code>drawDom</code> の回数や遅れたフレームを数えて確認するよう定めています。</li>
+<li><strong>前提スタック：</strong>React 19、Tailwind CSS v4、<code>@/</code> エイリアスが必須です。Tailwind の <code>text-sm</code> や角丸の値を再定義するとデモと一致しなくなります。</li>
+<li><strong>個人メンテナンス：</strong>README は「一人で作って保守している」と明記し、スポンサーを募っています。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">11 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/bilalgursen/liquid-glass">bilalgursen/liquid-glass</a> — README.md、AGENTS.md、<code>skills/liquid-glass/SKILL.md</code>、<code>perf/README.md</code>、package.json</li>
+<li><code>src/components/liquid-glass/</code> の <code>engine.ts</code>、<code>dom-snapshot.ts</code>、<code>glass-layer.tsx</code>、<code>glass-sweep.ts</code>、<code>index.ts</code>、<code>controls/glass/runtime.ts</code></li>
+<li><code>src/docs/content.ts</code> の <code>RELEASES</code>（バージョンと日付）</li>
+<li><a href="https://liquidglass.onemorethink.dev">liquidglass.onemorethink.dev</a>（公式ドキュメント、<a href="https://liquidglass.onemorethink.dev/llms.txt">llms.txt</a>）</li>
+<li>移植元としてソースに記載：<a href="https://github.com/Glass-HQ/liquid-glass">Glass-HQ/liquid-glass</a>、<a href="https://github.com/iyinchao/liquid-glass-studio">iyinchao/liquid-glass-studio</a>、<a href="https://github.com/0kzh/glisse">0kzh/glisse</a>、glimm（glimm.dev）、Jakub Antalik 氏の Distortion Waves</li>
+</ul>
+<p class="source-note">確認日: 2026-12-11 · ソース: <a href="https://github.com/bilalgursen/liquid-glass/tree/bd3f621">bd3f621</a>（2026-12-10）、リリース 3.2.12。原文は英語で、本ページの引用・要約は日本語訳です。ビルドや計測は実行しておらず、ソースとドキュメントの記述にもとづきます。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
