@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MiniStack — 1 つのポートで 60 以上の AWS サービスを再現するローカルエミュレータ</title>
+  <meta name="description" content="ministackorg/ministack の解説。Python で書かれた MIT ライセンスのローカル AWS エミュレータで、LocalStack の置き換えを狙う。起動方法、リクエストのルーティング、アカウントとリージョンの分離、Docker で実物を動かすサービス、AUTH=true による IAM の強制、テスト向けの内部 API、Terraform・CDK などとの接続、LocalStack との互換点、コード構成、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="MiniStack — 1 つのポートで 60 以上の AWS サービスを再現するローカルエミュレータ">
+  <meta property="og:description" content="ministackorg/ministack の解説。Python で書かれた MIT ライセンスのローカル AWS エミュレータで、LocalStack の置き換えを狙う。起動方法、リクエストのルーティング、アカウントとリージョンの分離、Docker で実物を動かすサービス、AUTH=true による IAM の強制、テスト向けの内部 API、Terraform・CDK などとの接続、LocalStack との互換点、コード構成、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/ministack.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="MiniStack — 1 つのポートで 60 以上の AWS サービスを再現するローカルエミュレータ">
+  <meta name="twitter:description" content="ministackorg/ministack の解説。Python で書かれた MIT ライセンスのローカル AWS エミュレータで、LocalStack の置き換えを狙う。起動方法、リクエストのルーティング、アカウントとリージョンの分離、Docker で実物を動かすサービス、AUTH=true による IAM の強制、テスト向けの内部 API、Terraform・CDK などとの接続、LocalStack との互換点、コード構成、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=Anonymous+Pro:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.5 0.12 118);
+      --chart-2: oklch(0.6 0.15 32);
+      --chart-3: oklch(0.38 0.1 118);
+      --chart-4: oklch(0.72 0.1 95);
+      --chart-5: oklch(0.55 0.1 230);
+      --code-bg: var(--muted);
+      --code-text: #3d4f12;
+      --font-body: 'Geologica', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Anonymous Pro', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.13 118);
+        --chart-2: oklch(0.76 0.13 38);
+        --chart-3: oklch(0.88 0.1 118);
+        --chart-4: oklch(0.82 0.09 95);
+        --chart-5: oklch(0.75 0.1 230);
+        --code-bg: #0f0f0f;
+        --code-text: #d3e8a0;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.5 0.12 118 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.13 118 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.875rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .8rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child, .card-grid ul:last-child { margin-bottom: 0; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.opt { stroke: var(--chart-2); stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 13px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.opt { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .8rem; display: grid; place-items: center; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">MiniStack</div>
+<a href="#overview">概要</a>
+<a href="#start">起動</a>
+<a href="#routing">リクエストの流れ</a>
+<a href="#tenancy">アカウントとリージョン</a>
+<a href="#real">実物を動かすサービス</a>
+<a href="#auth">IAM の強制</a>
+<a href="#testing">テスト向けの機能</a>
+<a href="#tools">ツールとの接続</a>
+<a href="#localstack">LocalStack との互換</a>
+<a href="#code">コード構成</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>MiniStack</h1>
+<p class="subtitle">ministackorg/ministack · PyPI <code>ministack</code> 1.6.1 · Python 3.10 以上（イメージは 3.13） · Docker Hub <code>ministackorg/ministack</code> · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — AWS の API を localhost:4566 で受け、SDK や Terraform をそのまま向けられるエミュレータ</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">PYTHON · ASGI · SINGLE PORT · DOCKER-BACKED · MIT</span>
+<p class="hero-title"><strong>エンドポイントを <code>http://localhost:4566</code> に変えるだけで、boto3・AWS CLI・Terraform・CDK が AWS の代わりに MiniStack と話す。アカウント登録も API キーも要らない。</strong></p>
+<p>MiniStack は AWS のサービス API を手元で再現する Python 製のエミュレータです。README は、LocalStack が主要サービスを有料プランへ移したことを背景に挙げ、LocalStack Community の無料の代替を目的としています。1 つの ASGI サーバー（Hypercorn）が全サービスのリクエストを受け、ヘッダーやパスからサービスを判定して各実装に渡します。</p>
+<p>多くのサービスはメモリ上の状態だけで API を返します。RDS・ElastiCache・ECS・EKS などは、Docker ソケットを渡すと本物の Postgres・Redis・コンテナ・k3s を起動し、実際に接続できるエンドポイントを返します。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">4566</div><div class="ve-kpi-card__label">全サービス共通の待ち受けポート（<code>GATEWAY_PORT</code> で変更）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">97</div><div class="ve-kpi-card__label"><code>SERVICE_REGISTRY</code> のサービス名（実装モジュールは 94）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">116</div><div class="ve-kpi-card__label"><code>tests/</code> 直下のテストファイル（<code>test_*.py</code>）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1.6.1</div><div class="ve-kpi-card__label">確認時点のバージョン（2026-12-10 リリース）</div></div>
+</div>
+<p>README の見出しは「60+ AWS services」です。上の 97 はコードのレジストリに登録されたサービス名の数で、<code>cognito-idp</code> と <code>cognito-identity</code> のように 1 つのモジュールを共有する名前や、<code>appconfigdata</code> のようなデータプレーン用の名前も別に数えています。公式サイトは <a href="https://ministack.org">ministack.org</a> です。</p>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">02 — 起動：pip か Docker で立ち上げ、health エンドポイントで確認する</h2>
+<div class="ve-code-block"><pre><code><span class="c"># PyPI から（Docker を使うサービスは別途 Docker が必要）</span>
+pip install ministack
+ministack                      <span class="c"># http://localhost:4566 で待ち受け</span>
+
+<span class="c"># Docker（メモリ上のエミュレーションのみ）</span>
+docker run -p 4566:4566 ministackorg/ministack
+
+<span class="c"># Docker ソケットを渡すと RDS・ECS・Lambda コンテナなどが実物で動く</span>
+docker run -p 4566:4566 -v /var/run/docker.sock:/var/run/docker.sock ministackorg/ministack
+
+<span class="c"># full イメージ：Debian ベースで DuckDB（Athena）、psycopg2、pymysql 入り</span>
+docker run -p 4566:4566 ministackorg/ministack:full
+
+<span class="c"># 確認</span>
+curl http://localhost:4566/_ministack/health</code></pre></div>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>方法</th><th>中身</th><th>向いている用途</th></tr></thead>
+<tbody>
+<tr><td><code>pip install ministack</code></td><td>Python パッケージ。依存は Hypercorn、PyYAML、defusedxml、botocore（IAM のアクション判定用）、jsonata-python、graphql-core。<code>[full]</code> で DuckDB や Docker SDK などが加わる</td><td>Docker を使わずに軽く試す、CI でプロセスとして立てる</td></tr>
+<tr><td><code>ministackorg/ministack</code></td><td>Alpine ベースの標準イメージ。<code>aws</code> CLI を同梱</td><td>ローカル開発、CI のサービスコンテナ</td></tr>
+<tr><td><code>ministackorg/ministack:full</code></td><td>Debian（glibc）ベース。musl 用の wheel がない DuckDB とネイティブの Postgres・MySQL ドライバを含む。health が <code>edition: full</code> を返す</td><td>Athena で SQL を実際に実行したいとき</td></tr>
+<tr><td><code>docker compose up -d</code></td><td>リポジトリ同梱の <code>docker-compose.yml</code>。MiniStack と Redis 7 を立て、Docker ソケットと S3 データ用のボリュームをマウントする</td><td>ソースから自分でビルドする</td></tr>
+</tbody>
+</table>
+</div>
+<p>リージョンとデフォルトのアカウント ID は起動時の環境変数 <code>MINISTACK_REGION</code>（既定 <code>us-east-1</code>）と <code>MINISTACK_ACCOUNT_ID</code>（既定 <code>000000000000</code>）で変えます。リクエストごとのアカウントとリージョンの決まり方は 04 で説明します。</p>
+</section>
+
+<section id="routing" aria-labelledby="routing-title">
+<h2 class="sec-head" id="routing-title">03 — リクエストの流れ：1 つの入口でサービスを判定し、必要になったモジュールだけ読み込む</h2>
+<p>すべての HTTP・WebSocket リクエストは <code>ministack/app.py</code> の ASGI アプリに入ります。<code>/_ministack/*</code> などの内部エンドポイントを先に処理し、残りは <code>core/router.py</code> の <code>detect_service</code> がどの AWS サービス宛てかを決めます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 470" role="img" aria-labelledby="route-svg-title">
+<title id="route-svg-title">MiniStack のリクエストの流れ。左に AWS CLI、boto3、Terraform、CDK などのクライアント。すべてポート 4566 の ASGI ゲートウェイに送る。ゲートウェイは内部 API（/_ministack）を先に処理し、それ以外をルーターに渡す。ルーターは X-Amz-Target ヘッダー、Authorization のクレデンシャルスコープ、Action クエリ、URL パス、Host ヘッダーの順に調べ、どれにも当たらなければ S3 とみなす。決まったサービスのハンドラーは初回に遅延 import される。AUTH=true のときは IAM 評価を通る。ハンドラーはアカウントとリージョンで区切られたメモリ上の状態を読み書きし、RDS や ECS などは Docker 経由で Postgres、Redis、任意のコンテナ、k3s を起動する。</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+<marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none;"/></marker>
+</defs>
+<rect x="10" y="150" width="170" height="150" rx="8"/>
+<text x="95" y="182" text-anchor="middle">クライアント</text>
+<text x="95" y="210" text-anchor="middle" class="small">AWS CLI / awslocal</text>
+<text x="95" y="232" text-anchor="middle" class="small">boto3 ほか SDK</text>
+<text x="95" y="254" text-anchor="middle" class="small">Terraform / CDK</text>
+<text x="95" y="276" text-anchor="middle" class="small">Pulumi / Testcontainers</text>
+<path d="M180,225 L228,225" marker-end="url(#arr)"/>
+<text x="204" y="214" text-anchor="middle" class="edge-label mono">:4566</text>
+
+<rect x="232" y="20" width="300" height="430" rx="10" class="dash"/>
+<text x="382" y="46" text-anchor="middle">ASGI ゲートウェイ（app.py）</text>
+<rect x="252" y="64" width="260" height="44" rx="6"/>
+<text x="382" y="91" text-anchor="middle" class="small">内部 API /_ministack/* を先に処理</text>
+<rect x="252" y="124" width="260" height="246" rx="6" class="fix"/>
+<text x="382" y="148" text-anchor="middle">detect_service（router.py）</text>
+<text x="270" y="178" class="small mono">1 X-Amz-Target ヘッダー</text>
+<text x="270" y="204" class="small mono">2 署名のクレデンシャルスコープ</text>
+<text x="270" y="230" class="small mono">3 Action クエリパラメータ</text>
+<text x="270" y="256" class="small mono">4 URL パスのパターン</text>
+<text x="270" y="282" class="small mono">5 Host ヘッダー</text>
+<text x="270" y="308" class="small mono">6 どれでもなければ S3</text>
+<text x="270" y="346" class="small">（実際はサービス固有の例外分岐を挟む）</text>
+<rect x="252" y="386" width="260" height="48" rx="6" class="alt"/>
+<text x="382" y="415" text-anchor="middle" class="small">AUTH=true のとき IAM 評価</text>
+
+<path d="M532,247 L590,247" marker-end="url(#arr)"/>
+<rect x="594" y="170" width="160" height="154" rx="8"/>
+<text x="674" y="200" text-anchor="middle">サービス</text>
+<text x="674" y="222" text-anchor="middle">ハンドラー</text>
+<text x="674" y="252" text-anchor="middle" class="small">services/*.py</text>
+<text x="674" y="276" text-anchor="middle" class="small">初回に遅延 import</text>
+<text x="674" y="300" text-anchor="middle" class="small mono">handle_request()</text>
+
+<path d="M754,210 L800,120" marker-end="url(#arr)"/>
+<rect x="804" y="60" width="146" height="110" rx="8" class="fix"/>
+<text x="877" y="90" text-anchor="middle" class="small">メモリ上の状態</text>
+<text x="877" y="114" text-anchor="middle" class="small mono">(account,</text>
+<text x="877" y="134" text-anchor="middle" class="small mono">region, key)</text>
+<text x="877" y="156" text-anchor="middle" class="small">PERSIST_STATE で保存</text>
+
+<path d="M754,290 L800,360" class="opt" marker-end="url(#arr2)"/>
+<text x="806" y="300" class="edge-label opt">Docker ソケット</text>
+<rect x="804" y="316" width="146" height="134" rx="8" class="alt"/>
+<text x="877" y="344" text-anchor="middle" class="small">実物のプロセス</text>
+<text x="877" y="368" text-anchor="middle" class="small">Postgres / MySQL</text>
+<text x="877" y="390" text-anchor="middle" class="small">Redis / Valkey</text>
+<text x="877" y="412" text-anchor="middle" class="small">ECS・Lambda コンテナ</text>
+<text x="877" y="434" text-anchor="middle" class="small">k3s / OpenSearch</text>
+</svg>
+<figcaption>README の Architecture 図と <code>app.py</code>・<code>core/router.py</code> をもとに作図。破線の矢印は Docker が使えるときだけ通る経路。</figcaption>
+</figure>
+<ul>
+<li><strong>サービス判定の順序：</strong>JSON 系のサービス（DynamoDB、SQS の JSON プロトコルなど）は <code>X-Amz-Target</code> で決まります。それ以外は SigV4 署名のクレデンシャルスコープにあるサービス名を使います。Bedrock の 4 系統（<code>bedrock</code>・<code>bedrock-runtime</code>・<code>bedrock-agent</code>・<code>bedrock-agent-runtime</code>）はどれも <code>bedrock</code> で署名するため、Host とパスで振り分けています。</li>
+<li><strong>遅延読み込み：</strong><code>SERVICE_REGISTRY</code> はサービス名・実装モジュール・別名をまとめた 1 つの辞書です。モジュールは最初のリクエストで import されるので、使わないサービスはメモリに載りません。import に失敗したサービスは 500 の <code>ServiceUnavailable</code> を返し、他のサービスは動き続けます。</li>
+<li><strong>WebSocket：</strong>API Gateway の WebSocket API、AppSync のリアルタイム接続、IoT Core の MQTT over WebSocket も同じポートで受けます。</li>
+</ul>
+</section>
+
+<section id="tenancy" aria-labelledby="tenancy-title">
+<h2 class="sec-head" id="tenancy-title">04 — アカウントとリージョン：アクセスキーがアカウント、署名のリージョンが状態の区切りになる</h2>
+<p>設定なしで、1 つの MiniStack を複数のアカウント・リージョンとして使えます。リクエストごとにアカウントとリージョンを決め、状態の辞書のキーを <code>(アカウント ID, リージョン, リソース名)</code> にして保存します（<code>core/responses.py</code> の <code>AccountRegionScopedDict</code>）。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th><code>AWS_ACCESS_KEY_ID</code></th><th>使われるアカウント ID</th></tr></thead>
+<tbody>
+<tr><td><code>111111111111</code></td><td><code>111111111111</code>（12 桁の数字はそのままアカウント ID になる）</td></tr>
+<tr><td><code>048408301323</code></td><td><code>048408301323</code></td></tr>
+<tr><td><code>test</code></td><td><code>MINISTACK_ACCOUNT_ID</code>、未設定なら <code>000000000000</code></td></tr>
+<tr><td>IAM で作ったアクセスキー</td><td>そのユーザーが属するアカウント</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-code-block"><pre><code><span class="c"># 同じキュー名でもリージョンが違えば別のキュー</span>
+aws --endpoint-url=http://localhost:4566 --region us-east-1 sqs create-queue --queue-name jobs
+aws --endpoint-url=http://localhost:4566 --region eu-west-1 sqs create-queue --queue-name jobs
+
+<span class="c"># 12 桁のキーで別アカウントとして振る舞う</span>
+AWS_ACCESS_KEY_ID=222222222222 AWS_SECRET_ACCESS_KEY=test \
+  aws --endpoint-url=http://localhost:4566 sts get-caller-identity
+<span class="c"># → "Account": "222222222222"</span></code></pre></div>
+<ul>
+<li>リージョン単位の分離は 1.4.0 から順にサービスへ入り、1.5.3 で S3 と Aurora DSQL 以外のリージョンサービスがすべて分離済みになりました。</li>
+<li>IAM・STS・CloudFront・Route 53・Organizations は AWS でもグローバルなサービスなので、アカウント単位の共有が正しい挙動です。</li>
+<li>SNS から SQS への配信や EventBridge のターゲットなど、他リソースへの参照は ARN が示すアカウントとリージョンで解決します。AWS が拒否するリージョンをまたぐ呼び出しは、AWS と同じエラーを返します。</li>
+</ul>
+</section>
+
+<section id="real" aria-labelledby="real-title">
+<h2 class="sec-head" id="real-title">05 — 実物を動かすサービス：Docker があれば DB やコンテナを起動し、本物の接続先を返す</h2>
+<p>API の応答だけを返すサービスと、裏で実際のプロセスを動かすサービスがあります。後者は Docker ソケットへのアクセスが必要で、いくつかは環境変数で明示的に有効にします。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>サービス</th><th>実際に動くもの</th><th>有効にする条件・関連する設定</th></tr></thead>
+<tbody>
+<tr><td>RDS</td><td><code>CreateDBInstance</code> で Postgres・MySQL・MariaDB のコンテナを起動し、<code>Endpoint</code> に接続できるホストとポートを返す。Aurora のクラスタはメンバーで 1 つのコンテナを共有する</td><td>Docker。<code>RDS_BASE_PORT</code>（既定 15432）、<code>RDS_PERSIST</code></td></tr>
+<tr><td>ElastiCache</td><td>Redis・Valkey・Memcached のコンテナ。クラスタモードの Redis Cluster も組める</td><td>Docker。<code>ELASTICACHE_CLUSTER_MODE_REAL=1</code>（クラスタモード）</td></tr>
+<tr><td>Athena</td><td>DuckDB で SQL を実行し、S3 上の Parquet・CSV・JSON を読む。DuckDB がなければ正規表現ベースのモック結果</td><td>full イメージか <code>pip install ministack[full]</code>。<code>ATHENA_ENGINE</code></td></tr>
+<tr><td>ECS</td><td>タスク定義のイメージを Docker コンテナとして起動する。タスクの停止でコンテナも消える</td><td>Docker</td></tr>
+<tr><td>Lambda</td><td>既定はローカルのサブプロセス（Python・Node.js・<code>provided.*</code>）で、ウォームスタートを保つ。AWS 公開の Lambda ランタイムイメージでも実行できる</td><td><code>LAMBDA_EXECUTOR=docker</code>、AWS に近づける <code>LAMBDA_STRICT=1</code>。<code>PackageType: Image</code> は常に Docker</td></tr>
+<tr><td>EKS</td><td><code>CreateCluster</code> で k3s を起動し、<code>kubectl</code> や Helm がそのまま使える</td><td>Docker</td></tr>
+<tr><td>EC2</td><td>既定はメタデータのみ。コンテナイメージを指す AMI を登録すると、その AMI からの起動で実際のコンテナが立つ</td><td><code>ec2 register-image --image-location &lt;イメージ&gt;</code></td></tr>
+<tr><td>OpenSearch</td><td>ドメインごとに OpenSearch（と任意で Dashboards）のコンテナ</td><td><code>OPENSEARCH_DATAPLANE=1</code>。既定はスタブのエンドポイント</td></tr>
+<tr><td>Aurora DSQL</td><td>クラスタごとに Postgres コンテナと、SQL のサブセットを強制するワイヤプロトコルのプロキシ</td><td><code>DSQL_STRICT=1</code>。既定はコントロールプレーンのみ</td></tr>
+<tr><td>Bedrock</td><td>既定はモデルファミリーごとの形式に合わせた決定的なモック応答。プロキシ先を指定すると、OpenAI 互換の <code>/chat/completions</code>（Ollama・llama.cpp・vLLM）に転送して実際の生成結果を Bedrock の形式で返す</td><td><code>MINISTACK_BEDROCK_PROXY_URL</code>。接続エラー時はモックに戻る</td></tr>
+<tr><td>SES</td><td>送信メールをメモリに保存する。SMTP サーバーを指定すると実際に配信する</td><td><code>SMTP_HOST</code>（例：MailHog）</td></tr>
+<tr><td>MSK</td><td>コントロールプレーンのみ。自分で立てた Kafka・Redpanda をブートストラップとして返せる</td><td><code>MINISTACK_MSK_BOOTSTRAP</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>MiniStack 自体をコンテナで動かす場合、Lambda などの子コンテナから MiniStack に戻ってくる通信の経路が問題になります。Docker Compose では <code>DOCKER_NETWORK</code> に Compose のネットワーク名を設定すると、RDS・DSQL・EKS・ElastiCache・Lambda のコンテナが同じネットワークに入り、<code>http://&lt;サービス名&gt;:4566</code> で MiniStack に届きます。</p>
+<div class="ve-code-block"><pre><code><span class="c"># RDS が返したエンドポイントに、そのまま psycopg2 で接続する</span>
+resp = rds.create_db_instance(
+    DBInstanceIdentifier="mydb", DBInstanceClass="db.t3.micro",
+    Engine="postgres", MasterUsername="admin", MasterUserPassword="password",
+    DBName="appdb", AllocatedStorage=20,
+)
+ep = resp["DBInstance"]["Endpoint"]
+conn = psycopg2.connect(host=ep["Address"], port=ep["Port"],   <span class="c"># localhost, 15432〜</span>
+                        user="admin", password="password", dbname="appdb")</code></pre></div>
+</section>
+
+<section id="auth" aria-labelledby="auth-title">
+<h2 class="sec-head" id="auth-title">06 — IAM の強制：既定では署名を検証しない。AUTH=true で IAM ポリシーを評価する</h2>
+<p>既定（<code>AUTH=false</code>）では、形式が正しい署名ならどのアクセスキーでも受け付けます。アクセスキーはアカウントの選択（04）にだけ使われます。</p>
+<p><code>AUTH=true</code> で起動すると、署名を検証し、IAM ポリシーを評価して許可しない操作を拒否します。評価は <code>core/iam_evaluator.py</code> にあり、単一アカウント・SCP なしの AWS の評価順に従います。</p>
+<ol class="route">
+<li>適用されるポリシー（ID ベース、権限の境界、セッションポリシー）のどれかに明示的な Deny があれば拒否</li>
+<li>ID ベースのポリシーに Allow があり、権限の境界とセッションポリシーも許すなら許可</li>
+<li>どれにも当たらなければ暗黙の拒否</li>
+</ol>
+<ul>
+<li>リクエストを IAM のアクション名に対応づけるため、botocore のサービスモデルを実行時に読みます。botocore が実行時の依存になっているのはこのためで、<code>pyproject.toml</code> のコメントは「対応づけられないと AUTH=true でも分類できない操作を許してしまう」と理由を書いています。</li>
+<li>ルートのキーとシークレットの既定は <code>test</code>／<code>test</code> です。変える場合は MiniStack サーバー側の <code>AWS_ACCESS_KEY_ID</code>・<code>AWS_SECRET_ACCESS_KEY</code> と揃えます。</li>
+<li>S3 の条件キー（<code>s3:if-none-match</code> など）や SES の <code>ses:FromAddress</code> など、サービス固有の条件キーも順次対応しています（1.6.1 の CHANGELOG）。</li>
+<li>テストでは、権限に関するテストに <code>@pytest.mark.auth_contract</code> を付け、CI が <code>AUTH=false</code> と <code>AUTH=true</code> の両方のサーバーで実行します。</li>
+</ul>
+</section>
+
+<section id="testing" aria-labelledby="testing-title">
+<h2 class="sec-head" id="testing-title">07 — テスト向けの機能：状態のリセット、送信内容の確認、起動スクリプト、状態の保存</h2>
+<h3>内部 API（<code>/_ministack/*</code>）</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>エンドポイント</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>GET /_ministack/health</code></td><td>各サービスの状態、エディション、AUTH の有無、ready スクリプトの進み具合</td></tr>
+<tr><td><code>POST /_ministack/reset</code></td><td>全サービスの状態を空に戻す。テストの <code>setUp</code>／<code>beforeEach</code> で呼べば、コンテナを再起動せずに毎回きれいな環境になる。Lambda のウォームコンテナもここで捨てる</td></tr>
+<tr><td><code>POST /_ministack/reset?init=1</code></td><td>リセットしたうえで起動スクリプト（boot.d と ready.d）を再実行する</td></tr>
+<tr><td><code>POST /_ministack/config</code></td><td>再起動せずに一部の設定を変える。例：<code>{"lambda_svc.LAMBDA_EXECUTOR": "docker"}</code>、Step Functions の Wait を縮める <code>stepfunctions._SFN_WAIT_SCALE</code></td></tr>
+<tr><td><code>GET /_ministack/ses/messages</code></td><td>SES で送ったメールをアカウントごとに返す（<code>?account=</code> で絞り込み）</td></tr>
+<tr><td><code>GET /_ministack/sqs/messages</code></td><td>全キューのメッセージを、受信回数や可視性などとともに返す</td></tr>
+<tr><td><code>GET /_ministack/sns/sms-messages</code></td><td>SNS の <code>Publish</code> で電話番号宛てに送った SMS</td></tr>
+</tbody>
+</table>
+</div>
+<h3>起動スクリプト</h3>
+<p>起動前に走る boot.d と、受け付け開始後に走る ready.d の 2 段階があります。<code>.sh</code> と <code>.py</code> を置け、LocalStack と同じパス（<code>/etc/localstack/init/ready.d</code> など）も読みます。両方のパスのスクリプトをファイル名で重複除去し、アルファベット順に実行します。スクリプトには <code>AWS_ENDPOINT_URL</code> などの認証情報と、自分の置き場所を示す <code>MINISTACK_INIT_SCRIPT_DIR</code> が渡されます。</p>
+<div class="ve-code-block"><pre><code><span class="c"># ready.d/01-create-resources.sh</span>
+aws s3 mb s3://my-bucket
+aws s3 cp "${MINISTACK_INIT_SCRIPT_DIR}/seed-data.json" s3://my-bucket/
+aws sqs create-queue --queue-name my-queue</code></pre></div>
+<h3>状態の保存</h3>
+<p><code>PERSIST_STATE=1</code> にすると、停止時に各サービスの状態を <code>STATE_DIR</code>（既定 <code>/tmp/ministack-state</code>）へ書き、起動時に読み戻します。書き込みは一時ファイルに書いてからリネームします。ファイルには形式のバージョンが入り、新しい形式のファイルを古いバージョンで読もうとすると読み込みを拒否します。S3 のオブジェクトは別に <code>S3_PERSIST=1</code> でディスクに置けます。</p>
+</section>
+
+<section id="tools" aria-labelledby="tools-title">
+<h2 class="sec-head" id="tools-title">08 — ツールとの接続：エンドポイントを 4566 に向け、ダミーの認証情報を渡す</h2>
+<div class="card-grid">
+<div class="ve-card">
+<h3>AWS CLI と awslocal</h3>
+<p>環境変数 <code>AWS_ENDPOINT_URL=http://localhost:4566</code> と <code>AWS_ACCESS_KEY_ID=test</code> などを設定するか、<code>--endpoint-url</code> を毎回付けます。リポジトリの <code>bin/awslocal</code> はこれらを既定値で埋めて <code>aws</code> を呼ぶラッパーです。</p>
+</div>
+<div class="ve-card">
+<h3>boto3 などの SDK</h3>
+<p>クライアント作成時に <code>endpoint_url="http://localhost:4566"</code> を渡します。リージョンを変えればそのリージョンの状態、12 桁のアクセスキーを渡せば別アカウントの状態を操作します。</p>
+</div>
+<div class="ve-card">
+<h3>Terraform</h3>
+<p>AWS Provider v5 と v6 に対応。<code>endpoints</code> ブロックに使うサービスを並べ、<code>s3_use_path_style = true</code>、<code>skip_credentials_validation</code>、<code>skip_requesting_account_id</code> などを付けます。API Gateway の ID をタグ <code>ms-custom-id</code> で固定でき、apply ごとに呼び出し URL が変わりません。</p>
+</div>
+<div class="ve-card">
+<h3>AWS CDK・Amplify Gen 2</h3>
+<p><code>AWS_ENDPOINT_URL</code> を設定して <code>cdk bootstrap</code>・<code>cdk deploy</code>、または <code>npx ampx sandbox</code>。CloudFormation の実装が受けます。設定し忘れると実際の AWS に送られる点に注意が要ります。</p>
+</div>
+<div class="ve-card">
+<h3>Pulumi</h3>
+<p><code>Pulumi.&lt;stack&gt;.yaml</code> の <code>aws:endpoints</code> に各サービスのエンドポイントを並べます。</p>
+</div>
+<div class="ve-card">
+<h3>Testcontainers</h3>
+<p><code>Testcontainers/</code> に Java・Go・Python・.NET の動く例があります。Java と Python のモジュールは、Testcontainers のイメージ名プレフィックスを <code>MINISTACK_IMAGE_PREFIX</code> に引き継ぎ、子コンテナもプライベートレジストリから取得します。</p>
+</div>
+</div>
+<div class="ve-code-block"><pre><code>import boto3
+
+s3 = boto3.client("s3", endpoint_url="http://localhost:4566",
+                  aws_access_key_id="test", aws_secret_access_key="test",
+                  region_name="us-east-1")
+s3.create_bucket(Bucket="my-bucket")
+s3.put_object(Bucket="my-bucket", Key="hello.txt", Body=b"Hello, MiniStack!")</code></pre></div>
+</section>
+
+<section id="localstack" aria-labelledby="localstack-title">
+<h2 class="sec-head" id="localstack-title">09 — LocalStack との互換：同じポート、同じパス、同じ環境変数名を受け付ける</h2>
+<p>LocalStack からの移行で設定を書き換えずに済むよう、名前や場所を合わせている部分があります。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>項目</th><th>MiniStack での扱い</th></tr></thead>
+<tbody>
+<tr><td>ポート</td><td>4566。<code>EDGE_PORT</code> も <code>GATEWAY_PORT</code> の別名として受け付ける</td></tr>
+<tr><td>health</td><td><code>/_localstack/health</code> と <code>/health</code> にも応答する</td></tr>
+<tr><td>起動スクリプト</td><td><code>/etc/localstack/init/boot.d</code>・<code>ready.d</code> を読む。同名ファイルは MiniStack 側のパスが優先</td></tr>
+<tr><td>Lambda の Docker 設定</td><td><code>LAMBDA_DOCKER_FLAGS</code>（<code>-e</code>・<code>-v</code>・<code>--dns</code> などを解釈）</td></tr>
+<tr><td>Step Functions のモック</td><td><code>SFN_MOCK_CONFIG</code> は AWS SFN Local 形式。<code>LOCALSTACK_SFN_MOCK_CONFIG</code> も受け付ける</td></tr>
+<tr><td>TLS</td><td><code>USE_SSL=1</code> でゲートウェイを HTTPS にする。証明書を指定しなければ自己署名証明書を生成する</td></tr>
+<tr><td>WebSocket API のパス</td><td><code>/_aws/execute-api/{apiId}/{stage}</code> 形式でも接続できる</td></tr>
+</tbody>
+</table>
+</div>
+<p>README の比較表では、LocalStack の無料版で使えない RDS（実 DB）、ElastiCache（実 Redis）、ECS（実コンテナ）、Athena、Glue、Bedrock、AppSync、WAF v2、KMS、CloudFront などを MiniStack は無料で提供するとしています。数値の比較（アイドル時のメモリ約 30MB 対 約 500MB、起動 2 秒未満 対 15〜30 秒）は README の記載で、本ページでは計測していません。</p>
+</section>
+
+<section id="code" aria-labelledby="code-title">
+<h2 class="sec-head" id="code-title">10 — コード構成：サービスごとに 1 ファイル、共通処理は core に置く</h2>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>場所</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>ministack/app.py</code></td><td>ASGI アプリ、<code>SERVICE_REGISTRY</code>、内部 API、リセット、起動スクリプトの実行、CLI の <code>main()</code></td></tr>
+<tr><td><code>ministack/core/router.py</code></td><td><code>detect_service</code>、アクセスキーとリージョンの取り出し</td></tr>
+<tr><td><code>ministack/core/responses.py</code></td><td>共通の応答ヘルパー、リクエストごとのアカウント・リージョン（<code>contextvars</code>）、スコープ付き辞書</td></tr>
+<tr><td><code>ministack/core/iam_evaluator.py</code>・<code>iam_actions.py</code>・<code>sigv4.py</code></td><td>IAM ポリシー評価、リクエストから IAM アクションへの対応づけ、SigV4／SigV4a の署名計算</td></tr>
+<tr><td><code>ministack/core/lambda_runtime.py</code>・<code>container_reaper.py</code></td><td>Lambda のワーカー管理、使われなくなったコンテナの回収</td></tr>
+<tr><td><code>ministack/core/pgproxy.py</code></td><td>Postgres のワイヤプロトコルのプロキシ（Aurora DSQL などで使う）</td></tr>
+<tr><td><code>ministack/core/persistence.py</code></td><td><code>PERSIST_STATE</code> の保存と読み込み、形式バージョンの管理</td></tr>
+<tr><td><code>ministack/services/</code></td><td>各サービスの実装。CloudFormation だけはパッケージ（ディレクトリ）</td></tr>
+<tr><td><code>tests/</code></td><td>サービスごとの pytest。多くは <code>localhost:4566</code> で起動中のサーバーに boto3 で当てる</td></tr>
+</tbody>
+</table>
+</div>
+<p>登録されたサービスのモジュールは <code>get_state()</code>・<code>load_persisted_state(data)</code>・<code>reset()</code> を必ず持ちます。レジストリと <code>tests/test_persistence.py</code> がこの約束を検査します。サービスの実装に AWS SDK のクライアントは使わず、SDK はテストと形の確認だけに使います。</p>
+<div class="ve-callout"><strong>コントリビューションの方針：</strong><code>AGENTS.md</code> と <code>CONTRIBUTING.md</code> は、振る舞いの変更を実際の AWS アカウントで取得した応答で裏付けることを求めています。ドキュメント、botocore のモデル、LocalStack の記録、推測にもとづく PR は、AWS と違っていれば閉じられます。AWS で確認できない場合は PR ではなく issue を開く、新規アカウントは PR を開けない、1 人あたり開いている PR は 5 件まで、という決まりもあります。</div>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
+<ul>
+<li><strong>既定では認可がない：</strong><code>AUTH=false</code> では IAM ポリシーが何も制限しません。権限の誤りを検出したいテストは <code>AUTH=true</code> で動かす必要があります。</li>
+<li><strong>S3 と Aurora DSQL はリージョンで分かれない：</strong>同じアカウント内ではリージョンをまたいで状態を共有します。2 リージョンを使うテストではリソース名を変えます。</li>
+<li><strong>Docker ソケットを渡す意味：</strong>実物を動かすサービスはホストの Docker デーモンを操作します。ソケットが root 所有なら <code>privileged: true</code> が要る場合があり、MiniStack にホストのコンテナを操作する権限を与えることになります。</li>
+<li><strong>Docker なしでは応答だけ：</strong>標準イメージを Docker ソケットなしで動かすと、RDS などはメタデータだけを返します。RDS は <code>RDS_HOST</code> を設定すると、自分で用意した DB をエンドポイントとして返せます。</li>
+<li><strong>CloudFormation は部分対応：</strong>README の比較表でも「partial」です。使うリソース型が対応しているかを README の CloudFormation の節で確認します。</li>
+<li><strong>モックの値に依存しない：</strong>Bedrock のモックのトークン数は文字数 ÷ 4 の近似です。Athena を DuckDB なしで動かすと簡単な SELECT しか結果が出ません。</li>
+<li><strong>README 内の数値の食い違い：</strong>イメージサイズは「~270MB」と「~110 MB（full は ~360 MB）」の 2 通り、テスト数は「5,700+」と「1400+ passed」が書かれています。<code>tests/</code> にある <code>def test_</code> の数を数えると約 9,800 でした。数値は手元で確かめてから使うのが安全です。</li>
+<li><strong>変更の速さ：</strong>1.6.0（2026-12-08）と 1.6.1（2026-12-10）の間にも多数の挙動修正が入っています。CI で使うならイメージのタグを固定します。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/ministackorg/ministack">ministackorg/ministack</a> — README.md、AGENTS.md、CONTRIBUTING.md、CHANGELOG.md（1.6.0・1.6.1）、pyproject.toml、docker-compose.yml、Dockerfile、Dockerfile.full、<code>bin/awslocal</code></li>
+<li>ソース：<code>ministack/app.py</code>（<code>SERVICE_REGISTRY</code>、ASGI エントリ、内部 API）、<code>ministack/core/router.py</code>（<code>detect_service</code>）、<code>core/responses.py</code>（<code>AccountRegionScopedDict</code>）、<code>core/iam_evaluator.py</code>、<code>core/persistence.py</code></li>
+<li><a href="https://ministack.org">ministack.org</a>、<a href="https://hub.docker.com/r/ministackorg/ministack">Docker Hub の ministackorg/ministack</a>、<a href="https://pypi.org/project/ministack/">PyPI の ministack</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-12 · ソース: <a href="https://github.com/ministackorg/ministack/tree/b7f7a26e">b7f7a26e</a>（2026-12-10）、pyproject.toml のバージョン 1.6.1。原文は英語で、本ページの引用・要約は日本語訳です。サーバーの起動やテストの実行はしておらず、ソースとドキュメントの記述にもとづきます。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
