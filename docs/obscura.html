@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Obscura — Chromium を起動せずに JavaScript を実行して描画する、Rust 製のヘッドレスブラウザ</title>
+  <meta name="description" content="h4ckf0r0day/obscura の解説。V8 で JavaScript を実行し、DOM・レイアウト・描画を自前で持つ Rust 製のヘッドレスブラウザ。CLI、CDP サーバー（Puppeteer / Playwright）、MCP サーバー、Rust ライブラリの 4 つの入り口、クレート構成、ナビゲーションの流れ、レンダリング、ステルスとプロキシ、SSRF とトークンによる安全の境界、導入手順、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Obscura — Chromium を起動せずに JavaScript を実行して描画する、Rust 製のヘッドレスブラウザ">
+  <meta property="og:description" content="h4ckf0r0day/obscura の解説。V8 で JavaScript を実行し、DOM・レイアウト・描画を自前で持つ Rust 製のヘッドレスブラウザ。CLI、CDP サーバー（Puppeteer / Playwright）、MCP サーバー、Rust ライブラリの 4 つの入り口、クレート構成、ナビゲーションの流れ、レンダリング、ステルスとプロキシ、SSRF とトークンによる安全の境界、導入手順、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/obscura.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Obscura — Chromium を起動せずに JavaScript を実行して描画する、Rust 製のヘッドレスブラウザ">
+  <meta name="twitter:description" content="h4ckf0r0day/obscura の解説。V8 で JavaScript を実行し、DOM・レイアウト・描画を自前で持つ Rust 製のヘッドレスブラウザ。CLI、CDP サーバー（Puppeteer / Playwright）、MCP サーバー、Rust ライブラリの 4 つの入り口、クレート構成、ナビゲーションの流れ、レンダリング、ステルスとプロキシ、SSRF とトークンによる安全の境界、導入手順、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.52 0.14 45);
+      --chart-2: oklch(0.55 0.1 175);
+      --chart-3: oklch(0.42 0.12 45);
+      --chart-4: oklch(0.74 0.09 90);
+      --chart-5: oklch(0.58 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #7a3a14;
+      --font-body: 'Figtree', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.12 55);
+        --chart-2: oklch(0.8 0.1 175);
+        --chart-3: oklch(0.86 0.08 55);
+        --chart-4: oklch(0.8 0.09 90);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #f2c9a0;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.52 0.14 45 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.12 55 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child, .card-grid ul:last-child { margin-bottom: 0; }
+    .showcase { margin: 1.25rem 0; }
+    .showcase img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #000; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .bar-row { display: grid; grid-template-columns: 9rem 1fr 5.5rem; gap: .75rem; align-items: center; margin: .5rem 0; font-size: .875rem; }
+    .bar-track { height: .9rem; background: var(--muted); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--chart-2); border-radius: 999px; min-width: 3px; }
+    .bar-fill.native { background: var(--chart-1); }
+    .bar-val { font-family: var(--font-mono); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-group { margin: 1rem 0 1.5rem; }
+    .bar-group h3 { font-size: .9375rem; margin: 0 0 .35rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+      .bar-row { grid-template-columns: 1fr 4.5rem; }
+      .bar-row .bar-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Obscura</div>
+<a href="#overview">概要</a>
+<a href="#entry">4 つの入り口</a>
+<a href="#crates">クレート構成</a>
+<a href="#flow">ナビゲーションの流れ</a>
+<a href="#cli">CLI</a>
+<a href="#cdp">CDP と MCP</a>
+<a href="#render">レンダリング</a>
+<a href="#stealth">ステルスとプロキシ</a>
+<a href="#safety">安全の境界</a>
+<a href="#start">導入</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Obscura</h1>
+<p class="subtitle">h4ckf0r0day/obscura · v0.2.9 · Rust（edition 2021、最新の stable） · Linux ／ macOS ／ Windows（x86_64）、Docker · Apache-2.0</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — V8 と自前の DOM・レイアウト・描画を 1 つのバイナリに収めたヘッドレスブラウザ</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">RUST · V8 · CDP · MCP · SCRAPING / AI AGENTS</span>
+<p class="hero-title"><strong>Chromium のプロセスを起動せずにページの JavaScript を実行し、Puppeteer や Playwright からは CDP で、AI エージェントからは MCP で操作できる。</strong></p>
+<p>Obscura は Web スクレイピングと AI エージェントのブラウザ操作を目的にした、Rust 製のヘッドレスブラウザエンジンです。JavaScript は <code>deno_core</code> 経由の V8 で実行し、DOM ツリー、CSS のカスケードとレイアウト、描画（CPU）を自前で持ちます。Chrome DevTools Protocol（CDP）の WebSocket サーバーを内蔵しているので、既存の Puppeteer ／ Playwright のコードは接続先を変えるだけで動かせます。</p>
+<p>配布物は単体のバイナリ（と並列スクレイプ用の <code>obscura-worker</code>）で、Chrome や Node.js のインストールは不要です。描画とステルス（ブラウザに見える TLS 指紋とトラッカー遮断）はビルド時の feature で有無を選びます。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">11</div><div class="ve-kpi-card__label">ワークスペースのクレート</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">4</div><div class="ve-kpi-card__label">配布アーカイブの種類（描画 × ステルス）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">14</div><div class="ve-kpi-card__label">MCP のツール（README の一覧）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">3,520</div><div class="ve-kpi-card__label">ステルス時に遮断するトラッカーのドメイン</div></div>
+</div>
+<p>README はページ読み込みの速さを Chrome と比べています（静的 HTML で 51 ms 対 約 500 ms、JS と XHR・fetch で 84 ms 対 約 800 ms）。計測の詳細は別リポジトリ <a href="https://github.com/h4ckf0r0day/obscura-benchmark">obscura-benchmark</a> にあり、本ページでは再計測していません。最初のコミットは 2026-04-13、v0.2.9 のタグは 2026-12-10 です。README には、Cloudflare が新しいエージェント向けブラウザの最初の試作で Obscura を Workers に移植したことも書かれています。</p>
+</section>
+
+<section id="entry" aria-labelledby="entry-title">
+<h2 class="sec-head" id="entry-title">02 — 4 つの入り口：用途で選ぶ</h2>
+<p>同じエンジンを 4 通りの方法で呼び出せます。リポジトリの <code>docs/Use-as-a-Rust-library.md</code> にある「どれを使うか」の整理を表にしました。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>入り口</th><th>起動</th><th>向いている用途</th><th>特徴</th></tr></thead>
+<tbody>
+<tr><td>CLI</td><td><code>obscura fetch</code> ／ <code>scrape</code></td><td>シェルからの単発取得、URL リストの並列取得</td><td><code>--dump</code> で HTML・テキスト・Markdown・リンク・資源一覧・Cookie を出力。<code>--eval</code> で JS の結果を JSON で返す</td></tr>
+<tr><td>CDP サーバー</td><td><code>obscura serve</code></td><td>Node や Python の既存の Puppeteer ／ Playwright のコード</td><td>既定は <code>ws://127.0.0.1:9222</code>。ワーカープロセスを複数立てて負荷を分けられる</td></tr>
+<tr><td>MCP サーバー</td><td><code>obscura mcp</code></td><td>AI エージェントにブラウザ操作の道具を渡す</td><td>stdio（既定）と HTTP。<code>browser_navigate</code>・<code>browser_snapshot</code>・<code>browser_click</code> など</td></tr>
+<tr><td>Rust ライブラリ</td><td><code>obscura</code> クレート</td><td>Rust のサービスに組み込む</td><td>CDP を経由せず <code>Browser</code> ／ <code>Page</code> ／ <code>Element</code> を直接呼ぶ。crates.io にはなく git 依存</td></tr>
+</tbody></table></div>
+<p>このほか、Selenium 向けの <code>obscura webdriver</code> が実験的に用意されています（既定では無効の <code>webdriver</code> feature でビルドし、対応範囲はセッション 1 つと要素検索などの一部）。リポジトリには、エージェントに Obscura の使い方を教える <code>skills/obscura/SKILL.md</code> も入っています。</p>
+</section>
+
+<section id="crates" aria-labelledby="crates-title">
+<h2 class="sec-head" id="crates-title">03 — クレート構成：1 層 1 クレート、V8 と DOM の境界は op 1 本に絞る</h2>
+<p>ワークスペースは 11 クレートで、層ごとに分かれています。呼び出しは上の層を経由し、横の層を直接呼ばない方針です。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 470" role="img" aria-labelledby="crates-svg-title">
+<title id="crates-svg-title">Obscura のクレート構成図。最上段は入り口で、obscura-cli（fetch、serve、scrape、mcp）と、Rust 向けライブラリの obscura。2 段目は obscura-cdp（CDP の WebSocket サーバー）と obscura-mcp（MCP のツール）。3 段目は obscura-browser（Page、ナビゲーション、ライフサイクル、キャプチャ）。4 段目は obscura-js（V8 と deno_core、bootstrap.js と ops）、obscura-dom（DOM ツリー）、obscura-net（HTTP クライアント、ステルス用 wreq クライアント、Cookie、robots、トラッカー遮断）、obscura-render（カスケード、レイアウト、描画）。最下段は obscura-ssrf（URL と IP アドレスの検査）と、Linux 専用で任意の obscura-webgl。</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+</defs>
+<rect class="fix" x="170" y="10" width="300" height="62" rx="8"/>
+<text x="320" y="36" text-anchor="middle" class="mono">obscura-cli</text>
+<text x="320" y="58" text-anchor="middle" class="small">fetch ・ serve ・ scrape ・ mcp ・ identity</text>
+<rect class="fix" x="530" y="10" width="260" height="62" rx="8"/>
+<text x="660" y="36" text-anchor="middle" class="mono">obscura</text>
+<text x="660" y="58" text-anchor="middle" class="small">Rust 向けライブラリ API</text>
+<rect x="90" y="110" width="250" height="56" rx="8"/>
+<text x="215" y="134" text-anchor="middle" class="mono">obscura-cdp</text>
+<text x="215" y="155" text-anchor="middle" class="small">CDP の WebSocket サーバー</text>
+<rect x="370" y="110" width="200" height="56" rx="8"/>
+<text x="470" y="134" text-anchor="middle" class="mono">obscura-mcp</text>
+<text x="470" y="155" text-anchor="middle" class="small">MCP のツール</text>
+<path d="M280,72 L230,106" marker-end="url(#arr)"/>
+<path d="M360,72 L450,106" marker-end="url(#arr)"/>
+<rect class="fix" x="300" y="205" width="360" height="56" rx="8"/>
+<text x="480" y="229" text-anchor="middle" class="mono">obscura-browser</text>
+<text x="480" y="250" text-anchor="middle" class="small">Page ・ ナビゲーション ・ ライフサイクル ・ キャプチャ</text>
+<path d="M215,166 L380,201" marker-end="url(#arr)"/>
+<path d="M470,166 L475,201" marker-end="url(#arr)"/>
+<path d="M660,72 L600,201" marker-end="url(#arr)"/>
+<rect x="10" y="300" width="220" height="70" rx="8"/>
+<text x="120" y="326" text-anchor="middle" class="mono">obscura-js</text>
+<text x="120" y="348" text-anchor="middle" class="small">V8 ／ deno_core</text>
+<text x="120" y="364" text-anchor="middle" class="small">bootstrap.js ＋ ops.rs</text>
+<rect x="250" y="300" width="200" height="70" rx="8"/>
+<text x="350" y="326" text-anchor="middle" class="mono">obscura-dom</text>
+<text x="350" y="350" text-anchor="middle" class="small">DOM ツリー（tree.rs）</text>
+<rect class="alt" x="470" y="300" width="230" height="70" rx="8"/>
+<text x="585" y="326" text-anchor="middle" class="mono">obscura-net</text>
+<text x="585" y="348" text-anchor="middle" class="small">HTTP ・ wreq（ステルス）</text>
+<text x="585" y="364" text-anchor="middle" class="small">Cookie ・ robots ・ 遮断リスト</text>
+<rect x="720" y="300" width="230" height="70" rx="8"/>
+<text x="835" y="326" text-anchor="middle" class="mono">obscura-render</text>
+<text x="835" y="348" text-anchor="middle" class="small">カスケード ・ レイアウト</text>
+<text x="835" y="364" text-anchor="middle" class="small">文字組み ・ CPU 描画</text>
+<path d="M420,261 L140,296" marker-end="url(#arr)"/>
+<path d="M460,261 L360,296" marker-end="url(#arr)"/>
+<path d="M520,261 L580,296" marker-end="url(#arr)"/>
+<path class="in" d="M230,335 L246,335" marker-end="url(#arr)"/>
+<path class="in back" d="M120,370 C120,420 780,420 830,374" marker-end="url(#arr)"/>
+<rect class="alt" x="470" y="420" width="230" height="44" rx="8"/>
+<text x="585" y="447" text-anchor="middle" class="mono">obscura-ssrf</text>
+<path d="M585,370 L585,416" marker-end="url(#arr)"/>
+<rect class="dash" x="10" y="420" width="220" height="44" rx="8"/>
+<text x="120" y="447" text-anchor="middle" class="mono">obscura-webgl（任意）</text>
+<text x="700" y="410" class="edge-label in">render feature</text>
+</svg>
+<figcaption>各クレートの <code>Cargo.toml</code> の依存関係と <code>docs/Architecture-overview.md</code> から作図。obscura-render と obscura-webgl は obscura-js から feature で取り込まれます。obscura-render も obscura-ssrf を使います（図では省略）。</figcaption>
+</figure>
+<div class="card-grid">
+<div class="ve-card"><h3>JS と Rust の橋渡し</h3><p><code>obscura-js/js/bootstrap.js</code> が <code>document</code>・<code>window</code>・<code>navigator</code>・fetch・indexedDB などのブラウザのグローバルを JavaScript で用意し、副作用（DOM の変更、通信、暗号）は <code>ops.rs</code> の Rust の op が受け持ちます。DOM 操作はすべて <code>op_dom</code> を通します。Web API を足すときは「bootstrap.js に API の形」「ops.rs に op」「<code>build_extension()</code> に登録」の 3 手順です。</p></div>
+<div class="ve-card"><h3>非同期とスレッド</h3><p>V8 の isolate はスレッドをまたげない（<code>!Send</code>）ため、非同期処理はすべて tokio の <code>LocalSet</code> 上で動きます。CDP は接続ごとに専用の OS スレッドと単一スレッドの tokio ランタイムを持ち、ページごとに V8 isolate を持ちます。<code>v8_lock</code> は接続内の直列化で、プロセス全体のロックではありません。</p></div>
+</div>
+</section>
+
+<section id="flow" aria-labelledby="flow-title">
+<h2 class="sec-head" id="flow-title">04 — ナビゲーションの流れ：Page.navigate から load まで</h2>
+<p>Puppeteer の <code>page.goto()</code> が送る <code>Page.navigate</code> は、次の順で処理されます。</p>
+<ol class="route">
+<li><code>obscura-cdp/server.rs</code> が WebSocket のフレームを受け、<code>sessionId</code> でセッションに振り分ける。</li>
+<li><code>dispatch.rs</code> がメソッドを振り分け、その接続の <code>v8_lock</code> を取る。</li>
+<li><code>domains/page.rs</code> の <code>Page.navigate</code> ハンドラが <code>obscura-browser</code> の <code>navigate_with_wait</code> を呼ぶ。</li>
+<li><code>obscura-net</code> が HTTP で取得し（ステルス時は wreq クライアント）、<code>obscura-dom</code> が HTML を DOM ツリーへ解析する。</li>
+<li><code>obscura-js</code> がインラインのスクリプトを実行し、<code>bootstrap.js</code> と ops を通じて DOM を読み書きする。</li>
+<li>処理の途中で <code>Network.requestWillBeSent</code>・<code>Page.frameNavigated</code>・<code>Page.lifecycleEvent</code> を同じ WebSocket でクライアントへ返す。</li>
+</ol>
+<p>ライフサイクルは <code>init → commit → domcontentloaded → load → networkidle2 → networkidle0</code> の順に進み、<code>waitUntil</code> に指定した段階まで <code>Page.navigate</code> が待ちます。</p>
+<h3>1 ページで worker を止めないための仕組み</h3>
+<p>同期的に走る V8 の処理は <code>tokio::time::timeout</code> では止められないため、別スレッドから isolate を終了させる監視（<code>arm_watchdog</code> ／ <code>disarm_watchdog</code>）があります。スクリプト実行全体の上限は既定 30 秒（<code>OBSCURA_SCRIPT_DEADLINE_MS</code>）、描画済みのページを補うモジュールは 1 つあたり 3 秒（<code>OBSCURA_MODULE_BUDGET_MS</code>）です。<code>op_dom</code> は <code>catch_unwind</code> で包まれ、DOM 操作の panic は V8 をまたいでプロセスを落とさず null を返します。CLI の <code>fetch</code> にはプロセス単位の最終的な締め切りもあります。</p>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<h2 class="sec-head" id="cli-title">05 — CLI：fetch・scrape・serve</h2>
+<div class="ve-code-block"><pre><code><span class="c"># タイトルを取る</span>
+obscura fetch https://example.com --eval "document.title"
+
+<span class="c"># JS を実行した後の HTML、テキスト、Markdown</span>
+obscura fetch https://news.ycombinator.com --dump html
+obscura fetch https://example.com --dump markdown --output page.md
+
+<span class="c"># 動的な内容を待つ／上限時間を決める</span>
+obscura fetch https://example.com --wait-until networkidle0 --timeout 10
+
+<span class="c"># 描画して PNG に保存（描画ありのビルド）</span>
+obscura fetch https://example.com -s page.png
+
+<span class="c"># 複数 URL を並列に（worker プロセスを使う）</span>
+obscura scrape url1 url2 url3 --concurrency 25 \
+  --eval "document.querySelector('h1').textContent" --format json</code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th><code>--dump</code></th><th>出力</th></tr></thead>
+<tbody>
+<tr><td><code>html</code>（既定）</td><td>JS 実行後の HTML</td></tr>
+<tr><td><code>text</code> ／ <code>markdown</code></td><td>本文のテキスト、Markdown への変換</td></tr>
+<tr><td><code>links</code></td><td>リンクの URL（とテキスト）を 1 行ずつ</td></tr>
+<tr><td><code>assets</code></td><td>ページが読む外部資源を 1 行 1 JSON（DOM の資源と fetch ／ XHR）</td></tr>
+<tr><td><code>original</code></td><td>HTTP レスポンスの本体をそのまま（バイナリ可、エンジンを通さない）</td></tr>
+<tr><td><code>cookies</code></td><td>Cookie jar の全 Cookie（<code>document.cookie</code> から見えない HttpOnly を含む）</td></tr>
+</tbody></table></div>
+<p><code>--proxy</code>・<code>--stealth</code>・<code>--platform</code>・<code>--user-agent</code>・<code>--allow-private-network</code>・<code>--identity</code> などはグローバルなフラグで、サブコマンドの前後どちらにも書けます。<code>scrape</code> は各 worker に設定を引き継ぎます。<code>--eval</code> に <code>const</code> から始まる複数の文を渡すと <code>null</code> が返るので、<code>(function(){ ...; return result; })()</code> のように即時関数で包みます。</p>
+<h3>identity：設定のまとまりに名前を付ける</h3>
+<p><code>obscura identity add</code> で、プロキシ、タイムゾーン、位置情報、User-Agent、ステルスの OS、指紋の乱数シード、Cookie と <code>localStorage</code> の保存先を 1 つの名前にまとめ、<code>--identity &lt;NAME&gt;</code> で呼び出せます。プロキシのパスワードは <code>${VAR}</code> と書いておくと読み込み時に環境変数から埋められ、平文で保存されません。優先順位は「明示したフラグ → identity の値 → 環境変数」です。</p>
+</section>
+
+<section id="cdp" aria-labelledby="cdp-title">
+<h2 class="sec-head" id="cdp-title">06 — CDP と MCP：既存のクライアントからつなぐ</h2>
+<h3>Puppeteer ／ Playwright</h3>
+<p><code>obscura serve --port 9222</code> で立てたサーバーに、<code>puppeteer-core</code> の <code>connect</code> か <code>playwright-core</code> の <code>chromium.connectOverCDP</code> で接続します。ブラウザ本体はダウンロードしません。</p>
+<div class="ve-code-block"><pre><code>import puppeteer from 'puppeteer-core';
+
+const browser = await puppeteer.connect({
+  browserWSEndpoint: 'ws://127.0.0.1:9222/devtools/browser',
+});
+const page = await browser.newPage();
+await page.goto('https://news.ycombinator.com');
+const stories = await page.evaluate(() =>
+  Array.from(document.querySelectorAll('.titleline &gt; a'))
+    .map(a =&gt; ({ title: a.textContent, url: a.href }))
+);
+await browser.disconnect();</code></pre></div>
+<p>実装されている CDP のドメインは Target・Page・Runtime・DOM・Network・Fetch・IO・Storage・Input などで、独自の <code>LP.getMarkdown</code>（DOM から Markdown への変換）もあります。Fetch ドメインでリクエストを送信前に止めて書き換え・応答の差し替え・失敗させることができ、大きな本体は <code>Fetch.takeResponseBodyAsStream</code> と <code>IO.read</code> で分割して読めます。</p>
+<p><code>--workers N</code> で worker プロセスを複数立てると、ロードバランサが準備のできた worker にだけ新しい接続を渡し、空きがなければ HTTP 503 を返します。<code>--worker-max-connections</code>・<code>--worker-max-rss</code>・<code>--worker-max-age</code> を指定すると、代わりの worker を先に起動してから古い worker を drain する形で入れ替えます。</p>
+<h3>MCP</h3>
+<p><code>obscura mcp</code>（stdio）か <code>obscura mcp --http --port 8080</code>（<code>http://127.0.0.1:8080/mcp</code>）で起動します。Claude Desktop なら設定に <code>"command": "obscura", "args": ["mcp"]</code> を書きます。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>分類</th><th>ツール</th></tr></thead>
+<tbody>
+<tr><td>移動と読み取り</td><td><code>browser_navigate</code>・<code>browser_snapshot</code>（URL、タイトル、本文、要素の参照）・<code>browser_evaluate</code>・<code>browser_wait_for</code></td></tr>
+<tr><td>操作</td><td><code>browser_click</code>・<code>browser_fill</code>・<code>browser_type</code>・<code>browser_press_key</code>・<code>browser_select_option</code></td></tr>
+<tr><td>出力（描画ありのビルド）</td><td><code>browser_screenshot</code>（PNG）・<code>browser_pdf</code></td></tr>
+<tr><td>調査と終了</td><td><code>browser_network_requests</code>・<code>browser_console_messages</code>・<code>browser_close</code></td></tr>
+</tbody></table></div>
+<p><code>--slim</code> を付けると広告するツールが主要なものだけになり、ツール定義が占めるコンテキストを減らせます（他のツールも名前を指定すれば呼べるので、権限の制限ではありません）。動画のように画面を流し続ける screencast は CDP だけの機能です。</p>
+</section>
+
+<section id="render" aria-labelledby="render-title">
+<h2 class="sec-head" id="render-title">07 — レンダリング：Chromium なしでスクリーンショットと PDF を作る</h2>
+<p>配布アーカイブ（<code>-no-render</code> 以外）と Docker イメージには描画エンジン <code>obscura-render</code> が入っています。CSS のレイアウトと描画、ビューポート全体やページ全体のスクリーンショット、スクロールに合わせた fixed ／ sticky の位置、ページが変化したときだけフレームを送る CDP の screencast、ラスター画像による PDF 出力を、Chromium を起動せずに行います。</p>
+<div class="card-grid">
+<div class="ve-card"><h3>仕組み</h3><p>Flex と Grid の土台は Taffy で、その上にブラウザの書式規則、文字組み、画像などの固有サイズ、スクロールを足しています。レイアウトはキャプチャの間も保持され、DOM・スタイル・ビューポート・スクロール・アニメーション・フォント・資源が変わったときだけ無効化されます。DOM の API（要素の位置や大きさ）と描画が同じジオメトリを使います。</p></div>
+<div class="ve-card"><h3>対応範囲と差</h3><p>block・inline・flex・grid・table・float・position・overflow・transform・テキスト・画像・SVG・canvas・背景・枠線・アニメーションに対応します。README は、細かい CSS、一部の Web API、動画や音声の再生、合成時の効果、OS のフォントのラスタライズは Chromium と違いうると明記しています。iframe の中身の合成も未対応です。</p></div>
+</div>
+<p>Linux x86-64 には WebGL 1 のプレビュー版の別アーカイブがあり、bubblewrap で隔離した補助プロセスで描画します。通常のアーカイブに WebGL は入っていません。描画の確認は <code>render-repros/</code> の固定の HTML で行い、Chromium の出力と比べる手順がリポジトリの <code>AGENTS.md</code> にあります。</p>
+</section>
+
+<section id="stealth" aria-labelledby="stealth-title">
+<h2 class="sec-head" id="stealth-title">08 — ステルスとプロキシ：変わるもの、変わらないもの</h2>
+<p>ステルスは <code>--features render,stealth</code> でビルドしたバイナリ（<code>-stealth</code> のアーカイブ）で、<code>--stealth</code> を付けたときだけ有効になります。描画の機能は減りません。プロジェクトは、普通の自動化の通信が目立たないよう一貫したブラウザの指紋を示すプライバシー目的の機能だと位置づけています。</p>
+<div class="card-grid">
+<div class="ve-card"><h3>有効にすると変わること</h3><ul>
+<li>HTTP クライアントが reqwest から wreq（BoringSSL）に替わり、TLS の ClientHello・ALPN・暗号スイートの順序が実際の Chrome と同じになる。ページの <code>fetch()</code> ／ XHR も同じクライアントを通る</li>
+<li>User-Agent・client hints・HTTP/2 指紋・<code>navigator</code> が同じ OS を名乗る（<code>--platform windows|macos|linux|host</code>、既定は windows）</li>
+<li>GPU・画面・canvas・音声などの値をセッションごとに乱数化し、<code>navigator.webdriver</code> を false にする</li>
+<li>3,520 ドメインのトラッカー遮断リストを、リクエストを出す前に適用する</li>
+</ul></div>
+<div class="ve-card"><h3>対象外（ドキュメントに明記）</h3><ul>
+<li>Cloudflare の対話型チャレンジ、DataDome や Akamai の能動的なチャレンジ</li>
+<li>CAPTCHA</li>
+<li>IP 単位のレート制限（プロキシで対処する）</li>
+<li>カーネルが決める TCP/IP の受動的な指紋（SYN パケットのオプション順やウィンドウサイズ）。同じバイナリでも Linux と macOS で異なる</li>
+</ul></div>
+</div>
+<p>プロキシは <code>--proxy http://user:pass@host:8080</code> や <code>--proxy socks5://host:1080</code> で指定します。<code>SECURITY.md</code> は、ステルスの挙動は脆弱性の対象外で、不正利用のための検出回避の追加要望も受け付けないとしています。取得先のサイトの利用規約や <code>robots.txt</code> は利用者が確認する必要があり、<code>--obey-robots</code> を付けると <code>fetch</code> と <code>scrape</code> が robots.txt に従います（既定では従いません）。</p>
+</section>
+
+<section id="safety" aria-labelledby="safety-title">
+<h2 class="sec-head" id="safety-title">09 — 安全の境界：任意のページの JS を自分のプロセスで動かす前提で守るもの</h2>
+<p>Obscura は信頼できないページの JavaScript を、同じプロセスの V8 で実行します。そのため既定値は閉じる側に寄せてあります。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>項目</th><th>既定の挙動</th><th>開けるとき</th></tr></thead>
+<tbody>
+<tr><td>内部ネットワーク（SSRF）</td><td>ループバック・RFC 1918・リンクローカルへの取得を拒否。DNS 解決後の IP でも検査し、リダイレクトやリクエスト書き換えの行き先も同じ検査を通る</td><td><code>--allow-private-network</code> ／ <code>OBSCURA_ALLOW_PRIVATE_NETWORK=1</code>（ローカルの開発サーバーを試すとき）</td></tr>
+<tr><td>CDP サーバーの公開</td><td><code>127.0.0.1</code> にだけ bind</td><td>ループバック以外に bind するには 32 バイト以上の <code>OBSCURA_CDP_TOKEN</code> が必須。クライアントは <code>Authorization: Bearer</code> で送る</td></tr>
+<tr><td>MCP（HTTP）の公開</td><td><code>127.0.0.1</code> にだけ bind</td><td>32 バイト以上の <code>OBSCURA_MCP_TOKEN</code> が必須。ブラウザから使うなら <code>OBSCURA_MCP_ALLOWED_ORIGINS</code> も設定</td></tr>
+<tr><td>ローカルファイル</td><td><code>file://</code> への移動を拒否</td><td><code>serve --allow-file-access</code></td></tr>
+<tr><td>Docker の権限</td><td>distroless の nonroot（uid 65532）で動き、シェルもパッケージマネージャもない</td><td>—</td></tr>
+</tbody></table></div>
+<div class="ve-callout warn"><strong>Docker の公開ポートはホストのループバックに：</strong>コンテナ内では <code>--host 0.0.0.0</code> が必要ですが、<code>-p 9222:9222</code> と書くとホストの全インターフェースに公開され、Docker の iptables 規則は多くのホストのファイアウォールを素通りします。<code>-p 127.0.0.1:9222:9222</code> と書き、トークンも設定します。</div>
+<p>脆弱性の報告は GitHub の非公開アドバイザリで受け付けています。対象は、SSRF の制御の破れ、監視や締め切りをすり抜けるハングやクラッシュ、独自の <code>unsafe</code> コードのメモリ安全性、セッションや origin をまたぐデータの漏れ、TLS の識別の誤りです。</p>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">10 — 導入</h2>
+<ol class="steps">
+<li><h3>バイナリを入手する</h3>
+<p><a href="https://github.com/h4ckf0r0day/obscura/releases">Releases</a> から OS に合ったアーカイブを取ります。Linux（x86_64 ／ aarch64、glibc 2.35 以上）、macOS（Apple Silicon ／ Intel）、Windows（x86_64 のみ）があり、NixOS の <code>nixpkgs.obscura</code> と Scoop もあります。展開した <code>obscura</code> と <code>obscura-worker</code> は同じディレクトリに置きます。</p>
+<div class="ve-code-block"><pre><code>curl -LO https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-aarch64-macos.tar.gz
+tar xzf obscura-aarch64-macos.tar.gz
+./obscura fetch https://example.com --eval "document.title"</code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>アーカイブの接尾辞</th><th>描画</th><th>ステルス</th></tr></thead>
+<tbody>
+<tr><td>なし</td><td>あり</td><td>なし</td></tr>
+<tr><td><code>-stealth</code></td><td>あり</td><td>あり</td></tr>
+<tr><td><code>-no-render</code></td><td>なし</td><td>なし</td></tr>
+<tr><td><code>-no-render-stealth</code></td><td>なし</td><td>あり</td></tr>
+</tbody></table></div></li>
+<li><h3>Docker で CDP サーバーとして動かす</h3>
+<div class="ve-code-block"><pre><code>export OBSCURA_CDP_TOKEN="$(openssl rand -hex 32)"
+docker run -d --name obscura -p 127.0.0.1:9222:9222 \
+  -e OBSCURA_CDP_TOKEN \
+  h4ckf0r0day/obscura</code></pre></div>
+<p>Cookie などを残す <code>--storage-dir</code> をマウントするなら、uid 65532 が書き込めるようにします。書き込めなくても Obscura はエラーを出さず終了コード 0 で終わり、Cookie が保存されないだけなので、初回の実行後に <code>cookies.json</code> ができたか確かめます。</p></li>
+<li><h3>ソースからビルドする（必要なときだけ）</h3>
+<div class="ve-code-block"><pre><code>cargo build --release -p obscura-cli --bins --features render
+<span class="c"># ステルス込み（CMake・Clang・libclang が要る）</span>
+cargo build --release -p obscura-cli --bins --features render,stealth</code></pre></div>
+<p>初回は V8 をソースからコンパイルするため約 5 分と数 GB のディスクを使います。テストは <code>cargo test</code> ではなく <code>cargo nextest</code> で実行します（V8 の isolate がプロセスに 1 つのため、テストごとにプロセスを分ける必要がある）。</p></li>
+<li><h3>Rust から使う</h3>
+<div class="ve-code-block"><pre><code><span class="c"># Cargo.toml（検証したコミットの SHA で固定する）</span>
+obscura = { git = "https://github.com/h4ckf0r0day/obscura", rev = "&lt;commit SHA&gt;", features = ["stealth"] }</code></pre></div>
+<div class="ve-code-block"><pre><code>let browser = Browser::builder().stealth(true).build()?;
+let mut page = browser.new_page().await?;
+page.goto("https://example.com").await?;
+let el = page.wait_for_selector("h1", Duration::from_secs(5)).await?;
+println!("{}", el.text());</code></pre></div>
+<p><code>Page</code> には <code>on_request</code> ／ <code>on_response</code>（SPA が非同期に読む JSON の取得）、<code>enable_interception()</code>（Continue ／ Fulfill ／ Fail で書き換え・差し替え・遮断）、<code>add_preload_script</code>（ページのスクリプトより先に実行）があります。</p></li>
+</ol>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
+<ul>
+<li><strong>Chromium と同じ結果にはならない：</strong>独自エンジンのため、細かい CSS や一部の Web API、メディア再生、iframe の合成、フォントのラスタライズに差があります。Web Worker は同じページのランタイム内での模倣で、別スレッドの isolate ではありません。<code>alert</code> ／ <code>confirm</code> ／ <code>prompt</code> は対話せず既定値で返ります。</li>
+<li><strong>ステルスの効果には上限がある：</strong>対話型のボット対策、CAPTCHA、IP のレート制限、TCP/IP の受動的な指紋には効きません。</li>
+<li><strong>スクリーンショットは描画ありのビルドだけ：</strong><code>-no-render</code> 系のアーカイブでは <code>--screenshot</code>・<code>browser_screenshot</code>・PDF が使えません。WebGL は Linux x86-64 の別アーカイブのみです。</li>
+<li><strong>重い SPA は時間の上限を上げる：</strong>スクリプト実行は既定 30 秒で打ち切られます。<code>OBSCURA_SCRIPT_DEADLINE_MS</code> を上げ、CDP クライアント側のナビゲーションのタイムアウトも合わせます。JS のヒープが足りなければ <code>--v8-flags "--max-old-space-size=4096"</code> を使います。</li>
+<li><strong>複数 worker では一部の設定が届かない：</strong>複数 worker の <code>serve</code> は <code>--storage-dir</code> を worker に渡しません。<code>scrape</code> も identity の保存先は使いません。</li>
+<li><strong>接続をまたいでページは共有されない：</strong>CDP のターゲットはそれを作った接続のものです。別の接続から既存のエージェントのセッションを覗くことはできないので、画面を見たいときは同じ接続でスクリーンショットや screencast を取ります（<code>docs/Watch-agent-sessions-live.md</code>）。</li>
+<li><strong>ライブラリは git 依存：</strong><code>obscura</code> クレートは crates.io になく、ビルドのたびに V8 のコンパイル環境が要ります。ワークスペースの版数は 0.1.0 のままで、リリースのタグ（v0.2.9）と一致しません。</li>
+<li><strong>README とドキュメントにスポンサーの宣伝がある：</strong>プロキシ事業者の紹介や割引コードが README と <code>AGENTS.md</code> に含まれています。エンジンの機能とは関係しません。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/h4ckf0r0day/obscura">h4ckf0r0day/obscura</a> — README.md、AGENTS.md、SECURITY.md、Cargo.toml（ワークスペースと各クレート）</li>
+<li><a href="https://github.com/h4ckf0r0day/obscura/tree/main/docs">リポジトリの docs/</a> — Architecture-overview、CLI-reference、Configure-stealth-and-proxies、Connect-Puppeteer-or-Playwright、Use-the-MCP-server、Use-as-a-Rust-library、Manage-identities、Run-in-production-at-scale、Watch-agent-sessions-live</li>
+<li>ソース：<code>crates/obscura-cdp/src/domains/</code>、<code>crates/obscura-net/src/pgl_domains.txt</code>（遮断リスト）、<code>skills/obscura/SKILL.md</code></li>
+<li><a href="https://github.com/h4ckf0r0day/obscura-benchmark">h4ckf0r0day/obscura-benchmark</a>（ベンチマークと obstacle course）</li>
+<li><a href="https://obscura.sh">obscura.sh</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-12 · ソース: <a href="https://github.com/h4ckf0r0day/obscura/tree/96b49561f">96b49561f</a>（2026-12-10、タグ v0.2.9）。原文は英語で、本ページの引用・要約は日本語訳です。ビルドや実行はしておらず、性能の数値は README の記載です。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
