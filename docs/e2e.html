@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>e2e — 自然言語のゴールとロケータを混ぜて書く E2E テストフレームワーク</title>
-  <meta name="description" content="e2e-inc/e2e（v0.25）の解説。agent.act のゴールと screen / expect の厳密なチェックを同じテストに書き、検証済みの操作はリプレイキャッシュでモデル呼び出しなしに再実行する。Web・モバイル・macOS デスクトップ・Electron のエンジン、API テスト、--strict-cache による CI のリリースゲート、explore、MCP、CLI、セキュリティ境界をまとめる。">
+  <meta name="description" content="e2e-inc/e2e（v0.26）の解説。agent.act のゴールと screen / expect の厳密なチェックを同じテストに書き、検証済みの操作はリプレイキャッシュでモデル呼び出しなしに再実行する。Web・モバイル・macOS デスクトップ・Electron のエンジン、API テスト、services、test.step、--strict-cache による CI のリリースゲート、explore、MCP、CLI、セキュリティ境界をまとめる。">
   <!-- Unfurl: Open Graph -->
   <meta property="og:type" content="article">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:title" content="e2e — 自然言語のゴールとロケータを混ぜて書く E2E テストフレームワーク">
-  <meta property="og:description" content="agent.act のゴールと厳密なアサーションを同じテストに書き、検証済みの操作をモデル呼び出しなしでリプレイする。Web・モバイル・デスクトップ・Electron のエンジン、strict キャッシュ、explore、MCP、CLI、セキュリティ境界の解説（v0.25）。">
+  <meta property="og:description" content="agent.act のゴールと厳密なアサーションを同じテストに書き、検証済みの操作をモデル呼び出しなしでリプレイする。Web・モバイル・デスクトップ・Electron のエンジン、strict キャッシュ、explore、MCP、CLI、セキュリティ境界の解説（v0.26）。">
   <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/e2e.html">
   <!-- Unfurl: Twitter Card -->
   <meta name="twitter:card" content="summary">
@@ -226,12 +226,13 @@
     <a href="#coding-agents">コーディングエージェント連携</a>
     <a href="#cli">CLI と終了コード</a>
     <a href="#security">セキュリティ境界</a>
+    <a href="#unreleased">main の未リリース変更</a>
     <a href="#links">参考リンク</a>
   </nav>
 
   <div class="main">
   <h1>e2e</h1>
-  <p class="subtitle">e2e-inc/e2e — agentic end-to-end testing · e2e 0.25.0（main 7c1b2b2, 2026-11-28）</p>
+  <p class="subtitle">e2e-inc/e2e — agentic end-to-end testing · e2e 0.26.1（main 55085b7, 2026-12-11）</p>
 
   <section id="overview" class="sec-head">1 — 概要</section>
   <div class="ve-card ve-card--hero" style="--i:0">
@@ -241,7 +242,7 @@
       <div class="ve-kpi-card"><span class="ve-kpi-card__value">4</span><span class="ve-kpi-card__label">エンジン（Web / Mobile / Desktop / Electron）</span></div>
       <div class="ve-kpi-card"><span class="ve-kpi-card__value">0 calls</span><span class="ve-kpi-card__label">キャッシュ再生時のモデル呼び出し</span></div>
       <div class="ve-kpi-card"><span class="ve-kpi-card__value">22</span><span class="ve-kpi-card__label">npm パッケージ（コア + 連携）</span></div>
-      <div class="ve-kpi-card"><span class="ve-kpi-card__value">0.25</span><span class="ve-kpi-card__label">e2e パッケージ（1.0 前）</span></div>
+      <div class="ve-kpi-card"><span class="ve-kpi-card__value">0.26</span><span class="ve-kpi-card__label">e2e パッケージ（1.0 前）</span></div>
     </div>
     <p>後続のチェックで検証された <code>agent.act</code> の操作は記録され、次回の実行ではモデルを呼ばずに再生される。アプリが変わって再生が合わなくなった時点でエージェントが引き継ぐ（self-healing）。エージェントステップを含まないテストはモデル不要。モデルは自前のサブスクリプション、API キー、ローカルモデル、または手元の Claude Code / Codex のいずれでもよい。</p>
   </div>
@@ -255,7 +256,7 @@
     </ul>
   </div>
   <div class="ve-callout">
-    <strong>開発段階と移転:</strong> 1.0 に向けて開発中で、マイナーリリース間で API と設定が変わる（0.18〜0.25 の間にも破壊的変更が複数ある）。リポジトリは <code>tester-army/e2e</code> から <code>e2e-inc/e2e</code> に、ドキュメントは <code>e2e.com/docs</code> に移った。ライセンスは Apache-2.0。CLI は匿名の利用データを送る（テスト内容・アプリの内容・認証情報は含まない）。<code>npx e2e telemetry disable</code> または <code>E2E_TELEMETRY_DISABLED=1</code> で止められる。
+    <strong>開発段階と移転:</strong> 1.0 に向けて開発中で、マイナーリリース間で API と設定が変わる（0.18〜0.26 の間にも破壊的変更が複数あり、main には次のリリースに入る破壊的変更がさらに溜まっている。<a href="#unreleased">10 章</a>）。リポジトリは <code>tester-army/e2e</code> から <code>e2e-inc/e2e</code> に、ドキュメントは <code>e2e.com/docs</code> に移った。ライセンスは Apache-2.0。CLI は匿名の利用データを送る（テスト内容・アプリの内容・認証情報は含まない）。<code>npx e2e telemetry disable</code> または <code>E2E_TELEMETRY_DISABLED=1</code> で止められる。
   </div>
 
   <section id="writing" class="sec-head">2 — テストの書き方</section>
@@ -302,7 +303,7 @@ test('a member upgrades to Pro', async ({ app, agent, screen }) =&gt; {
     </ul>
   </div>
   <div class="ve-card" style="--i:4">
-    <span class="ve-section-label"><span class="ve-dot"></span> UI 以外のチェック（0.19〜0.25 で追加）</span>
+    <span class="ve-section-label"><span class="ve-dot"></span> 追加されたテスト API（0.19〜0.26）</span>
     <div class="ve-table-wrap">
       <table>
         <thead><tr><th>機能</th><th>書き方</th><th>要点</th></tr></thead>
@@ -311,10 +312,19 @@ test('a member upgrades to Pro', async ({ app, agent, screen }) =&gt; {
           <tr><td>ビジュアル比較</td><td><code>expect(screen).toHaveScreenshot('home.png')</code></td><td>テストファイル横の <code>*-snapshots/</code> に置いた PNG と比べる。ピクセルを取れる全エンジンで動く。初回は画像を書いて失敗するので、確認してコミットする。</td></tr>
           <tr><td>ターゲット限定</td><td><code>test('…', { platforms: ['ios'] }, …)</code></td><td>0.25 で <code>requires</code> オプションを廃止し <code>platforms</code> に置き換えた（<code>['browser']</code> → <code>['web']</code>）。</td></tr>
           <tr><td>未実装の印</td><td><code>test.todo</code> / <code>test.fixme</code></td><td>レポートの <code>skip.cause</code> に <code>todo</code> / <code>fixme</code> が入る。</td></tr>
+          <tr><td>名前付きステップ</td><td><code>await test.step('checkout', async () =&gt; { … })</code></td><td>0.26 で追加。中の呼び出しをまとめて 1 つのステップにし、戻り値を返す。トレース、HTML レポート、MCP の結果で入れ子に表示され、失敗サマリは失敗した呼び出しを含む <code>test.step</code> の名前を出す。<code>report.json</code> では kind <code>step</code>、子に <code>parent</code> が付く。</td></tr>
+          <tr><td>端までスクロール</td><td><code>screen.scrollTo('bottom')</code> / <code>locator.scrollTo('top')</code></td><td>0.26 で追加。ページかリストを <code>top</code> / <code>bottom</code> / <code>left</code> / <code>right</code> の端まで動かす。Web とモバイルが対応し、デスクトップでは <code>UNSUPPORTED_CAPABILITY</code>。</td></tr>
         </tbody>
       </table>
     </div>
-    <p>0.24 からは <code>test.extend()</code> のフィクスチャが Playwright や Vitest と同じくオンデマンドで用意される（テスト本体とフックが引数で名指ししたものだけ）。</p>
+    <p>0.24 からは <code>test.extend()</code> のフィクスチャが Playwright や Vitest と同じくオンデマンドで用意される（テスト本体とフックが引数で名指ししたものだけ）。0.26 からは <code>const config: E2EConfig = …</code> のように型注釈した設定の <code>typeof config</code> を <code>test.extend</code> に渡すと型エラーになる。設定は <code>satisfies E2EConfig</code> か <code>defineConfig()</code> で書き、ターゲットの型を推論させる。</p>
+  </div>
+  <div class="ve-callout">
+    <strong>0.26 の破壊的変更（テストの挙動）:</strong>
+    <ul>
+      <li><strong>否定マッチャ:</strong> <code>.not.toBeVisible()</code> などの否定は、否定が成り立った最初の読み取りで合格する（Playwright と同じ）。以前は 1 秒間成り立ち続ける必要があった。合格は約 1 秒速くなるが、「スピナーが出たままか」を <code>.not.toBeHidden()</code> で確かめるような、保持時間に頼ったアサーションは即座に通るようになる。代わりに次に来る状態をアサートする。</li>
+      <li><strong>デバイスとデスクトップの <code>getByText</code>:</strong> 自分でテキストを表示しているノードはアクセシブルネームでは一致しなくなった。名前で探すなら <code>getByLabel(name)</code> に置き換える。テキストを持たないアイコンボタンなどは従来どおり名前で一致する。Web と Electron は変わらない。</li>
+    </ul>
   </div>
 
   <section id="config" class="sec-head">3 — 設定とエンジン</section>
@@ -344,28 +354,56 @@ export default {
   },
 } satisfies E2EConfig;</code></pre></div>
     <p>モバイルは <code>mobile({ platform: 'ios' })</code> のようにエンジンを差し替え、<code>app</code> に <code>bundleId</code> を指定する。Electron は <code>app.appPath</code> にアプリのディレクトリかメインスクリプトを指定する。テストはどのエンジンでも同じ <code>agent</code> / <code>screen</code> / <code>expect</code> API で書ける。</p>
-    <p>セットアップは <code>npx e2e init</code>。エンジン（<code>web</code> / <code>mobile</code> / <code>electron</code>、複数可）、モデルのゲートウェイ（Vercel AI Gateway、OpenRouter、OpenAI 互換、ChatGPT、Copilot など）、スキルの配置先、MCP 設定の書き込み先、CI パイプライン（GitHub Actions / GitLab）を尋ねる。各質問には <code>--engine</code>、<code>--gateway</code>、<code>--skills</code>、<code>--mcp</code>、<code>--ci</code> などのフラグがあり、<code>--yes</code> と組み合わせれば非対話で実行できる。<code>--example with-next</code> のようにサンプルアプリから始めることもできる。<code>npx e2e doctor</code> は何も起動せずに、設定・エンジン・モデルの解決が通るかを確かめる。</p>
+    <p>セットアップは <code>npx e2e init</code>。エンジン（<code>web</code> / <code>mobile</code> / <code>desktop</code> / <code>electron</code>、複数可。desktop と electron は 0.26 で追加）、モデルのゲートウェイ（Vercel AI Gateway、OpenRouter、OpenAI 互換、ChatGPT、Copilot など）、スキルの配置先、MCP 設定の書き込み先、CI パイプライン（GitHub Actions / GitLab）を尋ねる。各質問には <code>--engine</code>、<code>--gateway</code>、<code>--skills</code>、<code>--mcp</code>、<code>--ci</code> などのフラグがあり、<code>--yes</code> と組み合わせれば非対話で実行できる。<code>--example with-next</code> や <code>--example with-electron</code> のようにサンプルアプリから始めることもできる。MCP サーバーはプロジェクトのパッケージマネージャで登録される（pnpm なら <code>pnpm exec e2e mcp</code>）。<code>npx e2e doctor</code> は何も起動せずに、設定・エンジン・モデルの解決が通るかを確かめる。</p>
     <p>アプリ起動まわりでは、0.21 で <code>app.command.inheritEnv</code>（ホストの環境変数を名前か <code>STRIPE_*</code> のような前方一致で渡す）と、実行時間の上限 <code>maxDuration</code>（<code>--max-duration</code>）が加わった。</p>
   </div>
   <div class="ve-card" style="--i:1">
+    <span class="ve-section-label"><span class="ve-dot"></span> services — 依存サービスを設定で起動する（0.26）</span>
+    <p>メール API、OAuth プロバイダ、データベースなど、テスト対象アプリが依存するものを <code>services</code> に宣言する。サービスはアプリの起動コマンドより先に立ち上がり、アプリが止まったあとに止まる。<code>e2e run</code>・<code>e2e explore</code>・<code>e2e mcp</code> のどれでも起動し、MCP では同じ設定ファイルのセッション同士で共有される。</p>
+    <div class="ve-code-block"><pre><code><span class="comment">// services/email.ts</span>
+export const email = defineService({
+  async *start({ signal }) {
+    const server = await startFakeSmtp({ signal });   <span class="comment">// yield の前で起動</span>
+    yield { url: server.url, waitForEmail: server.waitForEmail };
+    await server.close();                             <span class="comment">// yield の後が後片付け</span>
+  },
+});
+
+<span class="comment">// e2e.config.ts</span>
+export default defineConfig({
+  services: { email },
+  targets: [{
+    engine: web(),
+    app: {
+      url: 'http://127.0.0.1:0',
+      command: {
+        executable: 'node', args: ['app/server.mjs'],
+        env: ({ services }) =&gt; ({ PORT: '{port}', EMAIL_API_URL: services.email.url }),
+      },
+    },
+  }],
+});</code></pre></div>
+    <p>テストは組み込みフィクスチャ <code>services</code>（例: <code>services.email.waitForEmail(...)</code>）で受け取る。<code>app.command.env</code> は関数にでき、起動済みサービスの値をアプリの環境変数へ渡せる。サービスごとに <code>startupTimeout</code> / <code>shutdownTimeout</code> を設定でき、<code>signal</code> は起動のキャンセルやタイムアウトで中断される。<code>startFakeSmtp</code> は説明用の仮の関数で、公式ドキュメントの例は <code>node:http</code> で受信サーバーを立てている。</p>
+  </div>
+  <div class="ve-card" style="--i:2">
     <span class="ve-section-label"><span class="ve-dot"></span> コアパッケージ</span>
     <div class="ve-table-wrap">
       <table>
         <thead><tr><th>パッケージ</th><th>版</th><th>役割</th></tr></thead>
         <tbody>
-          <tr><td><code>e2e</code></td><td>0.25.0</td><td>SDK、ランナー、CLI。全ドキュメントを同梱しており、コーディングエージェントはオフラインで <code>node_modules/e2e/docs</code> を読める。</td></tr>
-          <tr><td><code>@e2e-dev/core</code></td><td>0.25.0</td><td>テストランナーなしで、自前のプログラムからブラウザやデバイスを動かす（エージェントは任意）。スクレイパー、ボット、テストデータ投入向け。<code>e2e</code> はこの上に作られている。</td></tr>
-          <tr><td><code>@e2e-dev/web</code></td><td>0.17.0</td><td>ブラウザエンジン。Playwright 経由で Chromium / Firefox / WebKit を動かす。</td></tr>
-          <tr><td><code>@e2e-dev/mobile</code></td><td>0.12.9</td><td>iOS / Android エンジン。agent-device 経由でシミュレータ、エミュレータ、接続済み実機を動かす。</td></tr>
-          <tr><td><code>@e2e-dev/desktop</code></td><td>0.0.1</td><td>デスクトップエンジン（プロトタイプ）。macOS 13 以降のネイティブアプリを、Rust 製のアクセシビリティドライバで動かす。実行する端末や IDE に「アクセシビリティ」と「画面収録」の権限が必要。</td></tr>
-          <tr><td><code>@e2e-dev/electron</code></td><td>0.0.0</td><td>Electron エンジン。アプリを起動し、各ウィンドウを DevTools プロトコル経由の Chromium アクセシビリティツリーで読み、信頼済み入力で操作する。</td></tr>
+          <tr><td><code>e2e</code></td><td>0.26.1</td><td>SDK、ランナー、CLI。全ドキュメントを同梱しており、コーディングエージェントはオフラインで <code>node_modules/e2e/docs</code> を読める。</td></tr>
+          <tr><td><code>@e2e-dev/core</code></td><td>0.26.1</td><td>テストランナーなしで、自前のプログラムからブラウザ、デバイス、Mac アプリを動かす（エージェントは任意）。スクレイパー、ボット、テストデータ投入向け。<code>e2e</code> はこの上に作られている。</td></tr>
+          <tr><td><code>@e2e-dev/web</code></td><td>0.17.2</td><td>ブラウザエンジン。Playwright 経由で Chromium / Firefox / WebKit を動かす。0.17.1 で <code>browser.clock</code>（Playwright の <code>page.clock</code> 相当）と <code>browser.waitForRequest</code> が加わった。</td></tr>
+          <tr><td><code>@e2e-dev/mobile</code></td><td>0.13.1</td><td>iOS / Android エンジン。agent-device 経由でシミュレータ、エミュレータ、接続済み実機を動かす。0.13 で <code>device.lock()</code> / <code>unlock()</code>、<code>device.pressButton('volume-up')</code> などが加わった。</td></tr>
+          <tr><td><code>@e2e-dev/desktop</code></td><td>0.1.1</td><td>デスクトップエンジン（実験的）。macOS 13 以降のネイティブアプリを動かす。0.1.0 で agent-desktop をやめ、NAPI-RS でテストプロセスに読み込む独自の Rust ドライバ（Mac ごとのバイナリを npm で同梱）に替わった。キー入力はバックグラウンドのアプリにも届くが、<code>ControlOrMeta</code> のショートカットでコピーや貼り付けをするには <code>physicalInput: true</code> が要る。フィクスチャは <code>desktop.windows()</code> / <code>waitForWindow()</code> / <code>window({ title })</code> でウィンドウを扱う。実行する端末や IDE に「アクセシビリティ」と「画面収録」の権限が必要。</td></tr>
+          <tr><td><code>@e2e-dev/electron</code></td><td>0.1.1</td><td>Electron エンジン（実験的、0.1.0 が初の公開リリース）。アプリを起動し、各ウィンドウを DevTools プロトコル経由の Chromium アクセシビリティツリーで読み、信頼済み入力で操作する。オプションや挙動はどのリリースでも変わりうるので、公式は版を固定するよう求めている。</td></tr>
           <tr><td><code>@e2e-dev/decision</code></td><td>0.3.4</td><td>LLM の代わりに決定モデルで <code>act</code> / <code>assert</code> を実行する。加えて <code>decisionFilter()</code> で、<code>--changed-since &lt;ref&gt;</code> の差分が影響しそうにないテストを外し、落ちそうなものから先に流す。</td></tr>
-          <tr><td><code>@e2e-dev/acp</code></td><td>0.1.4</td><td>エージェントステップと <code>e2e explore</code> を、Agent Client Protocol 経由で手元の Claude Code や Codex に実行させる。モデルプロバイダの設定が不要になる。</td></tr>
+          <tr><td><code>@e2e-dev/acp</code></td><td>0.1.5</td><td>エージェントステップと <code>e2e explore</code> を、Agent Client Protocol 経由で手元の Claude Code や Codex に実行させる。0.26 から <code>agent.waitFor</code> / <code>extract</code> / <code>explore</code> もモデル設定なしで動くので、<code>{ executor: claudeCode() }</code> だけの agents エントリで全エージェントステップをまかなえる。</td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="ve-card" style="--i:2">
+  <div class="ve-card" style="--i:3">
     <span class="ve-section-label"><span class="ve-dot"></span> 連携パッケージ</span>
     <div class="ve-table-wrap">
       <table>
@@ -378,7 +416,7 @@ export default {
         </tbody>
       </table>
     </div>
-    <p>エンジンは自作もできる（公式ドキュメントの「Writing an engine」と engine protocol リファレンス）。完成済みのセットアップ例は <code>examples/</code> に Vite、Next.js、Astro、Angular、Expo、SwiftUI、Jetpack Compose、Kotlin Multiplatform、Flutter、.NET MAUI の 10 本がある。Playwright、Cypress、Selenium、Appium、Detox、Maestro、TesterArmy からの移行ガイドもある。</p>
+    <p>エンジンは自作もできる（公式ドキュメントの「Writing an engine」と engine protocol リファレンス）。完成済みのセットアップ例は <code>examples/</code> に Vite、Next.js、Astro、Angular、Electron、Expo、SwiftUI、Jetpack Compose、Kotlin Multiplatform、Flutter、.NET MAUI の 11 本がある（Electron は 0.26 で追加。SwiftUI の例は 0.26.1 から iOS と macOS の両方で同じテストを流す）。Playwright、Cypress、Selenium、Appium、Detox、Maestro、TesterArmy からの移行ガイドもある。</p>
   </div>
 
   <section id="agent-steps" class="sec-head">4 — エージェントステップ</section>
@@ -405,7 +443,7 @@ export default {
         </ul>
       </div>
     </div>
-    <p>ループは同じ呼び出しの繰り返しを検出する。3 回続けてアクションが失敗すると警告し、5 回で判定を求める。画面が変わらないまま <code>observe</code> / <code>screenshot</code> を 6 回続けると警告し、10 回で判定を求める。ターゲット指定のアクションのタイムアウトは 15 秒。<code>agent.assert</code> に <code>explore: true</code> を付けると、読み取り専用のツールでスクロールしながら複数のビューポートの根拠をまとめて判定できる。</p>
+    <p>ループは同じ呼び出しの繰り返しを検出する。3 回続けてアクションが失敗すると警告し、5 回で判定を求める。画面が変わらないまま <code>observe</code> / <code>screenshot</code> を 6 回続けると警告し、10 回で判定を求める。ターゲット指定のアクションのタイムアウトは 15 秒。<code>agent.assert</code> に <code>explore: true</code> を付けると、読み取り専用のツールでスクロールしながら複数のビューポートの根拠をまとめて判定できる。エージェントの <code>context</code> は既定で 16 KiB まで。0.26 で追加された <code>maxContextBytes</code>（1,024〜65,536）で変えられ、<code>context</code> が画面の入る余地を残さないほど大きいと設定の読み込み時に <code>INVALID_CONFIG</code> になる。</p>
   </div>
   <div class="ve-card ve-card--recessed" style="--i:1">
     <span class="ve-section-label"><span class="ve-dot"></span> モデルの調達先</span>
@@ -416,7 +454,7 @@ export default {
           <tr><td>API キー / AI SDK のプロバイダ</td><td><code>agents.default.model</code> に AI SDK のモデルを渡す（例: <code>gateway('openai/gpt-6-luna-fast')</code>）。OpenAI 互換のローカルモデルも可。</td></tr>
           <tr><td>ChatGPT Plus / Pro、GitHub Copilot、OpenCode Console、SuperGrok</td><td><code>npx e2e login openai</code> などでサインインし、<code>e2e/oauth/chatgpt</code> などのモデル関数を使う。<code>e2e logout</code> で保存したログインを消す。</td></tr>
           <tr><td>Claude Max / Team</td><td>API キーで接続し、プランの月次 API クレジットから支払う（利用上限からではない）。</td></tr>
-          <tr><td>Claude Code / Codex のログイン</td><td><code>@e2e-dev/acp</code> で、ステップを手元のコーディングエージェントに実行させる。エージェントには <code>complete_step</code> と組み込みエージェントの操作ツールが渡され、ランナーが操作を記録するのでリプレイキャッシュも効く。</td></tr>
+          <tr><td>Claude Code / Codex のログイン</td><td><code>@e2e-dev/acp</code> で、ステップを手元のコーディングエージェントに実行させる。エージェントには <code>complete_step</code> と組み込みエージェントの操作ツールが渡され、ランナーが操作を記録するのでリプレイキャッシュも効く。0.26 から <code>assert</code> 以外の判定系ステップと <code>explore</code> もモデル設定なしで動く。</td></tr>
         </tbody>
       </table>
     </div>
@@ -493,7 +531,7 @@ export default {
       <li><strong>古い記録で落とす:</strong> 既定では、合わなくなった記録はエージェントが引き継ぐので、誰かが更新するまで CI がモデル代を払い続ける。<code>--strict-cache</code>（または <code>cache: { strict: true }</code>）を付けると <code>REPLAY_STALE</code>（終了コード 2、リトライなし）で即座に失敗し、キャッシュファイルを書き換えない。未記録のステップや <code>gap</code> / <code>truncated</code> の記録はライブで走る。</li>
       <li><strong>チェックアウト間で共有する:</strong> <code>E2E_CACHE_DIR</code> か <code>--cache-dir</code>（0.21 で追加。設定の <code>cache.dir</code> を実行時に上書きする）で複数のワークツリーから 1 つのディレクトリを指す。上書き中は <code>cache.dir</code> にコミットした記録は読まれない。</li>
     </ul>
-    <p>再生されなかった理由はトレースと <code>step.cache.reason</code> に出る（<code>no-entry</code>、<code>target-not-found</code>、<code>target-ambiguous</code>、<code>gap</code>、<code>end-mismatch</code> など）。50 アクションを超える、4,096 文字を超える入力をする、などのステップは <code>truncated</code> になり再生されない。画面から読んだワンタイムコードの入力や、変更を伴うプロジェクトツールの呼び出しは <code>gap</code> としてライブ実行に回される。キャッシュを疑うときは <code>npx e2e run --no-cache</code> で一度切り分ける。</p>
+    <p>再生されなかった理由はトレースと <code>step.cache.reason</code> に出る（<code>no-entry</code>、<code>target-not-found</code>、<code>target-ambiguous</code>、<code>gap</code>、<code>end-mismatch</code> など）。50 アクションを超える、4,096 文字を超える入力をする、などのステップは <code>truncated</code> になり再生されない（0.26 から既定のレポーターがその行の末尾に <code>not replayed: truncated</code> と出す）。画面から読んだワンタイムコードの入力や、変更を伴うプロジェクトツールの呼び出しは <code>gap</code> としてライブ実行に回される。キャッシュを疑うときは <code>npx e2e run --no-cache</code> で一度切り分ける。</p>
     <div class="ve-callout">
       <strong>レビュー対象:</strong> 記録はプロンプト、スクリーンショット、DOM、シークレット値を保存しないが、シークレット以外の入力値はそのまま保存する。エントリは署名されていないので、コミットするならテストコードと同じく中の操作と入力値をレビューする。
     </div>
@@ -573,7 +611,7 @@ export default {
       <table>
         <thead><tr><th>ツール</th><th>動作</th></tr></thead>
         <tbody>
-          <tr><td><code>open_session</code></td><td>設定を読み、アプリの起動コマンドを実行し、エンジンを起動して URL を開く。セッション ID、カタログ、最初の画面の要約を返す。<code>headed</code> でセッションごとに表示 / 非表示を選べ（0.18 から既定はヘッドレス）、<code>test</code> を渡すとそのテストを実行して失敗した地点で止まる。<code>attach</code> で一時停止中のテストに接続する</td></tr>
+          <tr><td><code>open_session</code></td><td>設定を読み、アプリの起動コマンドを実行し、エンジンを起動して URL を開く。0.26 から最初の画面は一覧せず、画面を示す 1 行（リビジョン、パス、ノード数）で返答を終える。ノードは <code>observe</code> で取る。設定ファイルなしでも <code>engine</code> と <code>app</code>（設定のターゲットと同じキー）を渡して開ける。<code>headed</code> でセッションごとに表示 / 非表示を選べ（0.18 から既定はヘッドレス）、<code>test</code> を渡すとそのテストを実行して失敗した地点で止まる。<code>attach</code> で一時停止中のテストに接続する</td></tr>
           <tr><td><code>tools</code></td><td>セッションで使えるカタログ（<code>observe</code>、<code>tap</code>、<code>type</code>、<code>locate</code>、<code>screenshot</code> など）を一覧する</td></tr>
           <tr><td><code>call</code></td><td>カタログのツールを 1 つ実行する。引数はスキーマで検査され、誤りは <code>INVALID_ARGUMENT</code></td></tr>
           <tr><td><code>close_session</code></td><td>録画を保存し、エンジンを破棄し、他のセッションが使っていなければアプリのプロセスを止める</td></tr>
@@ -585,7 +623,7 @@ export default {
         <thead><tr><th>カタログの主なツール</th><th>動作</th></tr></thead>
         <tbody>
           <tr><td><code>observe</code></td><td>画面を 1 行 1 ノードで返す（<code>#id role "name" ...</code>）</td></tr>
-          <tr><td>アクション</td><td><code>tap</code>、<code>type</code>、<code>select</code>、<code>drag</code>、<code>upload</code>、<code>navigate</code>、<code>type_secret</code> など。結果に、その操作を再現するテスト行と画面の変化が付く</td></tr>
+          <tr><td>アクション</td><td><code>tap</code>、<code>type</code>、<code>select</code>、<code>drag</code>、<code>upload</code>、<code>navigate</code>、<code>type_secret</code> など。結果に、その操作を再現するテスト行と画面の変化が付く。0.26 から座標指定のツール（<code>tap_at</code>、<code>drag_at</code> など）もテスト行を出す</td></tr>
           <tr><td><code>locate</code></td><td><code>role</code> / <code>text</code> / <code>label</code> / <code>placeholder</code> / <code>testId</code> のいずれか 1 つでロケータを試し、一致数と、テストに書くべき <code>screen.*</code> 呼び出しを返す</td></tr>
           <tr><td><code>run_code</code></td><td>0.25 から JavaScript を実行する（変数、ループ、<code>try</code>/<code>catch</code>、戻り値、<code>console.log</code>）。<code>screen</code>・<code>app</code>・<code>expect</code>・<code>credentials</code>・<code>secrets</code> とエンジンのフィクスチャが使え、通った行はテスト行の下書きに加わる</td></tr>
           <tr><td><code>test_lines</code></td><td>セッションで溜まったテスト行を順に返す</td></tr>
@@ -632,6 +670,7 @@ npx e2e telemetry [status|enable|disable]</code></pre></div>
         </tbody>
       </table>
     </div>
+    <p><code>run</code> / <code>mcp</code> / <code>explore</code> の数値フラグは 0.26 から 10 進数字だけを受け付ける。未設定の変数を渡した <code>--retries "$RETRIES"</code> は以前は 0 と読まれてリトライが黙って無効になったが、今は使い方エラー（終了コード 2）になる。</p>
     <p>CLI は Node.js 24.8 以降（22 系なら 22.22.3 以降。0.18 からの要件）で動く。Bun 1.4.3 以降なら Node.js なしでも動くが、Node.js が入っていると <code>bunx e2e</code> は Node.js で動く（Bun で動かすには <code>bunx --bun e2e</code>）。Bun で検証済みなのは Web エンジンだけ。Windows では WSL 内で実行する。</p>
     <p>0.19 から <code>trace</code> は Playwright の zip ではなく、テストごとの Markdown ページ（<code>.e2e/results/&lt;test&gt;/trace.md</code>）を全エンジンで書く。0.25 から、対話的なレポーターがないときにテストコードや設定が出力した内容は stdout ではなく stderr に出る（stdout はレポーターの出力だけになる）。</p>
     <div class="ve-table-wrap">
@@ -693,7 +732,30 @@ npx e2e telemetry [status|enable|disable]</code></pre></div>
     </div>
   </div>
 
-  <section id="links" class="sec-head">10 — 参考リンク</section>
+  <section id="unreleased" class="sec-head">10 — main の未リリース変更</section>
+  <div class="ve-card" style="--i:0">
+    <span class="ve-section-label"><span class="ve-dot"></span> 次のリリースに入る予定の変更（.changeset、146 件）</span>
+    <p>このページの本文は npm で公開済みの 0.26.1 に合わせている。main（55085b7）には未リリースの changeset が 146 件あり、うち 14 件が破壊的変更。README と公式ドキュメントは main の内容を先に反映していることがあるので、手元の版と食い違ったら <code>node_modules/e2e/docs</code> を優先する。<code>@e2e-dev/mobile</code> の changeset は <code>e2e</code> 0.27.0 以降を要求しており、次の版は 0.27 になる見込み。</p>
+    <div class="ve-table-wrap">
+      <table>
+        <thead><tr><th>区分</th><th>変更</th><th>移行</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge badge--bad">破壊的</span> <code>context</code> フィクスチャ</td><td><code>screen</code> と <code>app</code> は最初の画面（最初のタブかウィンドウ）に固定され、アクティブなタブを追わなくなる。ポップアップや 2 つ目のウィンドウは <code>context.waitForScreen()</code> / <code>context.screens()</code> で別の screen として受け取る。エンジン固有のメソッドも <code>context.cookies()</code> などに集約され、<code>browser</code> / <code>device</code> / <code>electron</code> / <code>desktop</code> は非推奨の別名になる（engine contract 2）</td><td><code>const popup = await context.waitForScreen(() =&gt; …)</code> のあと <code>popup.getByRole(…)</code>。<code>browser.locator()</code> は <code>screen.locator()</code>、<code>web({ basicAuth })</code> は <code>app.basicAuth</code> へ</td></tr>
+          <tr><td><span class="badge badge--bad">破壊的</span> strict キャッシュ</td><td><code>--strict-cache</code> では <code>agent.act</code> がモデルを一切呼ばない。記録がない・不完全・合わないステップは <code>REPLAY_MISSING</code>（終了コード 2）で失敗する</td><td>先に <code>read-write</code> で全 <code>act</code> を記録する。<code>assert</code> / <code>waitFor</code> / <code>extract</code> / <code>explore</code> / <code>mcp</code> は引き続きモデルを呼ぶ</td></tr>
+          <tr><td><span class="badge badge--bad">破壊的</span> 設定</td><td>全ターゲットで <code>engine</code> が必須になり、ターゲットの <code>platform</code> キーと <code>e2e init --engine none</code> が消える。<code>@e2e-dev/core</code> の版が 2 つ読み込まれると <code>INVALID_CONFIG</code></td><td>API だけのプロジェクトは最小の <code>defineEngine()</code> ターゲットを使う</td></tr>
+          <tr><td><span class="badge badge--bad">破壊的</span> CLI / レポート</td><td><code>run</code> / <code>explore</code> の <code>--artifacts</code> を削除、<code>mcp --headless</code> を非推奨化。レポートの <code>run.vcs</code> は <code>run.git</code>、<code>run.environment.ci</code> は構造化された <code>run.ci</code> に</td><td><code>--output</code> を使う。<code>report.run.git?.branch</code>、<code>Boolean(report.run.ci)</code></td></tr>
+          <tr><td><span class="badge badge--bad">破壊的</span> その他</td><td><code>e2e/runner</code> の <code>openHost</code> 削除、<code>mobile()</code> の <code>videoTouches</code> 既定を <code>false</code> に、<code>mobileTools()</code> の <code>swipe</code> を再生可能な <code>swipe_at</code> に置き換え、macOS のリストで画面外の行を読まない、Web の履歴がない方向への <code>back()</code> を <code>ACTION_FAILED</code> に</td><td><code>launch()</code> + <code>createAgent()</code>、<code>scrollUntilVisible()</code> など</td></tr>
+          <tr><td><span class="badge badge--good">追加</span> エンジン</td><td><code>@e2e-dev/bidi</code>: WebDriver BiDi で Chromium と Firefox を動かす実験的エンジン（ルート、時計、動画、ダウンロードは未対応）。<code>@e2e-dev/desktop</code> の Windows x64 対応（実験的、<code>app.appPath: 'build/App.exe'</code>）</td><td>—</td></tr>
+          <tr><td><span class="badge badge--good">追加</span> その他</td><td><code>expect</code> の値マッチャ（<code>toThrow</code>、<code>toStrictEqual</code>、<code>.resolves</code> / <code>.rejects</code>、<code>expect.closeTo</code> など）、ACP の <code>devin()</code> / <code>antigravity()</code> プリセット、<code>e2e init --gateway claude-code|codex</code>、設定の <code>telemetry: false</code>、インフラ障害（エンジン・デバイス・アプリ・モデルプロバイダ）も <code>retries</code> の対象に</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="ve-callout">
+      <strong>CI への影響:</strong> <code>--strict-cache</code> をリリースゲートに使っている構成は、次のリリースで未記録の <code>act</code> を含むテストが失敗に変わる。アップグレード前に <code>read-write</code> で記録を揃え、<code>.e2e/cache/</code> をコミットしておく。
+    </div>
+  </div>
+
+  <section id="links" class="sec-head">11 — 参考リンク</section>
   <div class="ve-card" style="--i:0">
     <span class="ve-section-label"><span class="ve-dot"></span> 公式</span>
     <ul>
@@ -703,7 +765,8 @@ npx e2e telemetry [status|enable|disable]</code></pre></div>
       <li><a href="https://e2e.com/docs/cache" target="_blank" rel="noopener">Caching</a> — 再生条件、モード、<code>--strict-cache</code></li>
       <li><a href="https://e2e.com/docs/reference/mcp" target="_blank" rel="noopener">MCP server リファレンス</a> — <code>open_session</code>、<code>run_code</code>、<code>test_lines</code></li>
       <li><a href="https://e2e.com/docs/reference/security" target="_blank" rel="noopener">Security リファレンス</a> — ポリシー拒否、マスキング、外部接続の一覧</li>
-      <li><a href="https://github.com/e2e-inc/e2e/tree/main/examples" target="_blank" rel="noopener">examples/</a> — 10 種のフレームワークの独立したサンプル</li>
+      <li><a href="https://github.com/e2e-inc/e2e/tree/main/examples" target="_blank" rel="noopener">examples/</a> — 11 種のフレームワークの独立したサンプル</li>
+      <li><a href="https://e2e.com/docs/services" target="_blank" rel="noopener">Services</a> — <code>defineService</code> と <code>services</code> フィクスチャ</li>
       <li><a href="https://www.npmjs.com/package/e2e" target="_blank" rel="noopener">npm: e2e</a></li>
       <li><a href="https://github.com/callstack/agent-device" target="_blank" rel="noopener">callstack/agent-device</a> — モバイルエンジンの基盤</li>
     </ul>
