@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Better Auth — TypeScript 向けの認証・認可フレームワーク</title>
+  <meta name="description" content="better-auth/better-auth の解説。フレームワークに依存しない TypeScript の認証・認可ライブラリで、自分のデータベースにユーザーとセッションを置き、2FA・パスキー・組織・SSO などをプラグインで足す。導入手順、リクエストの処理順、データモデル、セッションとクッキーキャッシュ、プラグインの仕組み、クライアントと型推論、セキュリティの既定値、パッケージ構成、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Better Auth — TypeScript 向けの認証・認可フレームワーク">
+  <meta property="og:description" content="better-auth/better-auth の解説。フレームワークに依存しない TypeScript の認証・認可ライブラリで、自分のデータベースにユーザーとセッションを置き、2FA・パスキー・組織・SSO などをプラグインで足す。導入手順、リクエストの処理順、データモデル、セッションとクッキーキャッシュ、プラグインの仕組み、クライアントと型推論、セキュリティの既定値、パッケージ構成、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/better-auth.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Better Auth — TypeScript 向けの認証・認可フレームワーク">
+  <meta name="twitter:description" content="better-auth/better-auth の解説。フレームワークに依存しない TypeScript の認証・認可ライブラリで、自分のデータベースにユーザーとセッションを置き、2FA・パスキー・組織・SSO などをプラグインで足す。導入手順、リクエストの処理順、データモデル、セッションとクッキーキャッシュ、プラグインの仕組み、クライアントと型推論、セキュリティの既定値、パッケージ構成、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.47 0.12 158);
+      --chart-2: oklch(0.58 0.15 55);
+      --chart-3: oklch(0.36 0.09 158);
+      --chart-4: oklch(0.7 0.1 120);
+      --chart-5: oklch(0.55 0.1 280);
+      --code-bg: var(--muted);
+      --code-text: #14513a;
+      --font-body: 'Hubot Sans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Noto Sans Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.12 158);
+        --chart-2: oklch(0.78 0.12 60);
+        --chart-3: oklch(0.88 0.08 158);
+        --chart-4: oklch(0.84 0.09 120);
+        --chart-5: oklch(0.76 0.1 280);
+        --code-bg: #0f0f0f;
+        --code-text: #a8e6c8;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.47 0.12 158 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.12 158 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.875rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .8rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child, .card-grid ul:last-child { margin-bottom: 0; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.opt { stroke: var(--chart-2); stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 13px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.opt { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .8rem; display: grid; place-items: center; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Better Auth</div>
+<a href="#overview">概要</a>
+<a href="#setup">導入手順</a>
+<a href="#flow">リクエストの流れ</a>
+<a href="#data">データモデル</a>
+<a href="#session">セッション</a>
+<a href="#plugins">プラグイン</a>
+<a href="#client">クライアントと型</a>
+<a href="#security">セキュリティの既定値</a>
+<a href="#packages">パッケージと CLI</a>
+<a href="#dev">開発の進め方</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Better Auth</h1>
+<p class="subtitle">better-auth/better-auth · npm <code>better-auth</code> 1.7.30（安定版）・1.8.0-beta.13（ベータ） · TypeScript · Node.js・Bun・Deno・Cloudflare Workers · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 自分のデータベースに認証を置き、機能はプラグインで足すライブラリ</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">TYPESCRIPT · FRAMEWORK-AGNOSTIC · SELF-HOSTED · PLUGINS · MIT</span>
+<p class="hero-title"><strong><code>betterAuth({ ... })</code> で作ったインスタンスを、アプリの <code>/api/auth/*</code> にマウントする。ユーザー・セッション・アカウントは自分のデータベースのテーブルに入り、外部の認証サービスを通さない。</strong></p>
+<p>Better Auth は TypeScript のための認証・認可フレームワークです。メールとパスワード、ソーシャルログイン、セッション管理をコアに持ち、2 要素認証・パスキー・マジックリンク・組織（マルチテナント）・管理者機能・SSO・OAuth プロバイダー化などはプラグインで追加します。README は「TypeScript の認証は半分しか解決されていない。基本以上のことをするには多くの追加コードが要るか、外部サービスに頼ることになる」と動機を書いています。</p>
+<p>サーバー側は標準の <code>Request</code> を受けて <code>Response</code> を返す 1 つのハンドラーで、Next.js・Nuxt・SvelteKit・Hono・Express・Elysia・Cloudflare Workers などに同じインスタンスを載せられます。クライアント側は React・Vue・Svelte・Solid・素の JavaScript 向けの <code>createAuthClient</code> があり、サーバーの設定から型を推論します。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1.7.30</div><div class="ve-kpi-card__label">確認時点の安定版（2026-12-07 リリース。同日に 1.8.0-beta.13）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">36</div><div class="ve-kpi-card__label">コアに組み込まれたソーシャルプロバイダー（<code>socialProviders</code> の登録数）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">25</div><div class="ve-kpi-card__label"><code>better-auth</code> 本体の <code>plugins/</code> 配下のディレクトリ（テスト用を除く）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">22</div><div class="ve-kpi-card__label"><code>packages/</code> 配下の公開パッケージ（アダプター・Passkey・SSO・Stripe など）</div></div>
+</div>
+<p>公式サイトは <a href="https://better-auth.com">better-auth.com</a> です。ドキュメントはリポジトリの <code>docs/</code>（Next.js と Fumadocs）にあり、<a href="https://www.better-auth.com/llms.txt">llms.txt</a> とドキュメント用の MCP サーバーも提供されています。</p>
+</section>
+
+<section id="setup" aria-labelledby="setup-title">
+<h2 class="sec-head" id="setup-title">02 — 導入手順：インスタンスを作り、テーブルを作り、ハンドラーをマウントする</h2>
+<ol class="route">
+<li><code>better-auth</code> をインストールする。クライアントとサーバーを別プロジェクトにしている場合は両方に入れる</li>
+<li><code>.env</code> に <code>BETTER_AUTH_SECRET</code>（32 文字以上、例 <code>openssl rand -base64 32</code>）と <code>BETTER_AUTH_URL</code>（アプリのベース URL）を置く</li>
+<li><code>auth.ts</code> で <code>betterAuth()</code> を呼び、<code>auth</code> という名前か default で export する。CLI はプロジェクト直下・<code>lib/</code>・<code>utils/</code>（<code>src/</code> などの下も可）からこのファイルを探す</li>
+<li>データベースを渡す。<code>better-sqlite3</code>・<code>pg</code> の <code>Pool</code>・<code>mysql2</code> はそのまま渡せ（内部では Kysely）、ORM を使うなら Drizzle・Prisma・MongoDB のアダプターを使う</li>
+<li><code>npx auth@latest generate</code> で ORM のスキーマか SQL を出力する。Kysely 経由なら <code>npx auth@latest migrate</code> で直接テーブルを作れる</li>
+<li>フレームワークの catch-all ルートに <code>auth.handler</code> をマウントする（既定のパスは <code>/api/auth/*</code>）</li>
+<li>クライアントで <code>createAuthClient()</code> を作り、<code>signUp.email</code>・<code>signIn.social</code>・<code>useSession</code> などを呼ぶ</li>
+</ol>
+<div class="ve-code-block"><pre><code><span class="c">// auth.ts</span>
+import { betterAuth } from "better-auth";
+import { Pool } from "pg";
+
+export const auth = betterAuth({
+  database: new Pool({ connectionString: process.env.DATABASE_URL }),
+  emailAndPassword: { enabled: true },
+  socialProviders: {
+    github: {
+      clientId: process.env.GITHUB_CLIENT_ID as string,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
+    },
+  },
+});
+
+<span class="c">// app/api/auth/[...all]/route.ts（Next.js App Router）</span>
+import { auth } from "@/lib/auth";
+import { toNextJsHandler } from "better-auth/next-js";
+export const { POST, GET } = toNextJsHandler(auth);
+
+<span class="c">// lib/auth-client.ts</span>
+import { createAuthClient } from "better-auth/react";
+export const authClient = createAuthClient({ baseURL: "http://localhost:3000" });
+
+<span class="c">// 画面側</span>
+const { data, error } = await authClient.signIn.email({ email, password });
+const { data: session, isPending } = authClient.useSession();</code></pre></div>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>フレームワーク</th><th>マウントの仕方</th></tr></thead>
+<tbody>
+<tr><td>Next.js（App Router）</td><td><code>better-auth/next-js</code> の <code>toNextJsHandler(auth)</code> を <code>app/api/auth/[...all]/route.ts</code> から export</td></tr>
+<tr><td>Next.js（Pages Router）・Express</td><td><code>better-auth/node</code> の <code>toNodeHandler(auth.handler)</code>。Pages Router では <code>bodyParser: false</code> にする</td></tr>
+<tr><td>SvelteKit</td><td><code>hooks.server.ts</code> で <code>svelteKitHandler({ event, resolve, auth, building })</code></td></tr>
+<tr><td>SolidStart・TanStack Start</td><td><code>better-auth/solid-start</code>・<code>better-auth/tanstack-start</code> のヘルパー</td></tr>
+<tr><td>Hono・Elysia・Cloudflare Workers・Nuxt・React Router</td><td>標準の <code>Request</code> をそのまま <code>auth.handler(request)</code> に渡す</td></tr>
+</tbody>
+</table>
+</div>
+<p>DB を渡さずに起動すると、セッションを署名・暗号化したクッキーだけで扱うステートレスモードになります（05 参照）。ただし多くのプラグインはデータベースを必要とします。アダプターを使う場合は <code>better-auth/minimal</code> から <code>betterAuth</code> を import すると、Kysely を含まない分バンドルが小さくなります。</p>
+</section>
+
+<section id="flow" aria-labelledby="flow-title">
+<h2 class="sec-head" id="flow-title">03 — リクエストの流れ：ルーターの前処理、ミドルウェア、before/after フックの順に通る</h2>
+<p><code>auth.handler</code> は <a href="https://github.com/bekacru/better-call">better-call</a>（同じチームの小さな TypeScript Web フレームワーク）のルーターを組み立てて呼び出します。処理の順序は <code>auth/base.ts</code>、<code>api/index.ts</code> の <code>router</code>、<code>api/dispatch.ts</code> の <code>getHooks</code> から読み取れます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 1000 520" role="img" aria-labelledby="flow-svg-title">
+<title id="flow-svg-title">Better Auth のリクエストの流れ。ブラウザや authClient からの HTTP リクエストは auth.handler に入り、リクエストごとにコンテキストを複製して baseURL と trustedOrigins を決める。次に onRequest で無効化パスの 404、スキーマ確認、レート制限、プラグインの onRequest を通る。続いてミドルウェアで Origin 検査とプラグインのミドルウェアを通る。before フックは資格情報の正規化、ユーザーの hooks.before、プラグインの before の順。エンドポイントの実行後、after フックはユーザーの hooks.after、プラグインの after の順。最後にプラグインの onResponse がレスポンスを差し替えられる。サーバーコードからの auth.api 呼び出しは before フックから入り、Origin 検査とレート制限を通らない。</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+<marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none;"/></marker>
+</defs>
+<rect x="18" y="14" width="264" height="56" rx="8"/>
+<text x="150" y="40" text-anchor="middle">ブラウザ・authClient</text>
+<text x="150" y="60" text-anchor="middle" class="small mono">fetch /api/auth/*</text>
+<path d="M80,70 L80,116" marker-end="url(#arr)"/>
+
+<rect x="138" y="100" width="702" height="250" rx="10" class="dash"/>
+<text x="489" y="94" text-anchor="middle" class="small">better-call のルーター（api/index.ts の router）</text>
+
+<rect x="18" y="120" width="124" height="210" rx="8"/>
+<text x="80" y="146" text-anchor="middle" class="mono">auth.handler</text>
+<text x="80" y="176" text-anchor="middle" class="small">リクエストごとに</text>
+<text x="80" y="194" text-anchor="middle" class="small">コンテキストを複製</text>
+<text x="80" y="222" text-anchor="middle" class="small">baseURL の推定</text>
+<text x="80" y="250" text-anchor="middle" class="small">trustedOrigins</text>
+<text x="80" y="268" text-anchor="middle" class="small">trustedProviders</text>
+<text x="80" y="286" text-anchor="middle" class="small">を解決</text>
+
+<path d="M142,225 L154,225" marker-end="url(#arr)"/>
+<rect x="158" y="120" width="124" height="210" rx="8"/>
+<text x="220" y="146" text-anchor="middle" class="mono">onRequest</text>
+<text x="168" y="178" class="small mono">disabledPaths</text>
+<text x="168" y="196" class="small">　→ 404</text>
+<text x="168" y="224" class="small">スキーマ確認</text>
+<text x="168" y="252" class="small">レート制限 → 429</text>
+<text x="168" y="280" class="small">プラグインの</text>
+<text x="168" y="298" class="small mono">onRequest</text>
+
+<path d="M282,225 L294,225" marker-end="url(#arr)"/>
+<rect x="298" y="120" width="124" height="210" rx="8"/>
+<text x="360" y="146" text-anchor="middle">ミドルウェア</text>
+<text x="308" y="178" class="small">Origin 検査</text>
+<text x="308" y="196" class="small mono">/**</text>
+<text x="308" y="230" class="small">プラグインの</text>
+<text x="308" y="248" class="small mono">middlewares</text>
+
+<path d="M422,225 L434,225" marker-end="url(#arr)"/>
+<rect x="438" y="120" width="124" height="210" rx="8" class="fix"/>
+<text x="500" y="146" text-anchor="middle">before フック</text>
+<text x="448" y="178" class="small">1 資格情報の</text>
+<text x="448" y="196" class="small">　正規化</text>
+<text x="448" y="226" class="small">2&#160;<tspan class="mono">hooks.before</tspan></text>
+<text x="448" y="256" class="small">3 プラグインの</text>
+<text x="448" y="274" class="small">　before</text>
+
+<path d="M562,225 L574,225" marker-end="url(#arr)"/>
+<rect x="578" y="120" width="124" height="210" rx="8" class="fix"/>
+<text x="640" y="146" text-anchor="middle">エンドポイント</text>
+<text x="640" y="182" text-anchor="middle" class="small">コア 29 本</text>
+<text x="640" y="202" text-anchor="middle" class="small">＋ プラグイン</text>
+<text x="640" y="232" text-anchor="middle" class="small mono">ctx.context に</text>
+<text x="640" y="250" text-anchor="middle" class="small mono">adapter など</text>
+
+<path d="M702,225 L714,225" marker-end="url(#arr)"/>
+<rect x="718" y="120" width="124" height="210" rx="8" class="fix"/>
+<text x="780" y="146" text-anchor="middle">after フック</text>
+<text x="728" y="182" class="small">1&#160;<tspan class="mono">hooks.after</tspan></text>
+<text x="728" y="212" class="small">2 プラグインの</text>
+<text x="728" y="230" class="small">　after</text>
+
+<path d="M842,225 L854,225" marker-end="url(#arr)"/>
+<rect x="858" y="120" width="124" height="210" rx="8"/>
+<text x="920" y="146" text-anchor="middle" class="mono">onResponse</text>
+<text x="920" y="182" text-anchor="middle" class="small">プラグインが</text>
+<text x="920" y="200" text-anchor="middle" class="small">レスポンスを</text>
+<text x="920" y="218" text-anchor="middle" class="small">差し替えられる</text>
+
+<rect x="298" y="420" width="264" height="74" rx="8" class="alt"/>
+<text x="430" y="450" text-anchor="middle">サーバーコード</text>
+<text x="430" y="474" text-anchor="middle" class="small mono">auth.api.getSession({ headers })</text>
+<path d="M500,420 L500,334" class="opt" marker-end="url(#arr2)"/>
+<text x="580" y="380" class="edge-label opt">フックは通るが、Origin 検査と</text>
+<text x="580" y="398" class="edge-label opt">レート制限は通らない</text>
+</svg>
+<figcaption><code>auth/base.ts</code>・<code>api/index.ts</code>・<code>api/dispatch.ts</code> をもとに作図。破線の矢印はサーバー内から直接呼ぶ経路。</figcaption>
+</figure>
+<ul>
+<li><strong>リクエストごとのコンテキスト：</strong>共有のコンテキストを直接書き換えず、リクエストごとに複製してから <code>baseURL</code> や <code>trustedOrigins</code> を決めます。<code>baseURL</code> を設定していない場合は最初のリクエストのホストから推定しますが、その値を共有コンテキストに残さない作りです。</li>
+<li><strong>フックの順序：</strong>before フックは「資格情報を正規化するプラグインのフック（現状は Bearer プラグイン）→ 設定の <code>hooks.before</code> → その他のプラグインの before」の順です。after フックは「設定の <code>hooks.after</code> → プラグインの after」です。プラグインの登録順に左右されずに、セッションを見る前に資格情報が 1 回だけ解決されるようにしています。</li>
+<li><strong><code>auth.api</code>：</strong>サーバーから <code>auth.api.signInEmail(...)</code> のように呼ぶと、同じフックのパイプラインを通ります。一方で Origin 検査、レート制限、<code>callbackURL</code> などの <code>trustedOrigins</code> 検査は <code>auth.handler</code> を通るリクエストにしか掛かりません（08 参照）。</li>
+<li><strong>エラー：</strong><code>APIError</code> はステータスとボディを持つ <code>Response</code> に変換されます。<code>onAPIError</code> で、例外をそのまま投げるか、独自の <code>onError</code> で受けるかを選べます。</li>
+</ul>
+</section>
+
+<section id="data" aria-labelledby="data-title">
+<h2 class="sec-head" id="data-title">04 — データモデル：user・session・account・verification の 4 テーブル</h2>
+<p>コアが必要とするのは 4 テーブルです。プラグインはここに列やテーブルを足し（例：2FA は <code>twoFactor</code> テーブルと <code>user.twoFactorEnabled</code>）、CLI の <code>generate</code>・<code>migrate</code> がプラグインのスキーマもまとめて扱います。</p>
+<div class="card-grid">
+<div class="ve-card">
+<h3><code>user</code></h3>
+<p><code>id</code>・<code>name</code>・<code>email</code>・<code>emailVerified</code>・<code>image</code>・<code>createdAt</code>・<code>updatedAt</code>。<code>email</code> は必須かつ一意です。匿名ログイン・SIWE・メールを返さない一部のプロバイダー（X、TikTok など）ではプレースホルダーのメールを作り、電話番号でのサインアップでは <code>getTempEmail</code> で一時的なメールを用意させます（<code>AGENTS.md</code> は現状のアーキテクチャの制約と明記）。</p>
+</div>
+<div class="ve-card">
+<h3><code>session</code></h3>
+<p><code>userId</code>・<code>token</code>・<code>expiresAt</code>・<code>ipAddress</code>・<code>userAgent</code> など。クッキー <code>better-auth.session_token</code> に入るのはこの <code>token</code> を署名した値で、セッションの中身は DB 側にあります。</p>
+</div>
+<div class="ve-card">
+<h3><code>account</code></h3>
+<p>ユーザーに紐づく認証手段 1 つにつき 1 行。<code>providerId</code> と <code>accountId</code> の組でプロバイダー側の ID を表し、OAuth のアクセストークン・リフレッシュトークン、メールとパスワード認証のハッシュ済み <code>password</code> もここに入ります。1 人のユーザーが GitHub と Google とパスワードを併用できる構造です。</p>
+</div>
+<div class="ve-card">
+<h3><code>verification</code></h3>
+<p><code>identifier</code>・<code>value</code>・<code>expiresAt</code>。メール確認、パスワードリセット、OTP、マジックリンクなどの一時的な値を置きます。</p>
+</div>
+</div>
+<ul>
+<li><strong>拡張：</strong><code>user.additionalFields</code> などで列を足すと、サインアップの入力・レスポンス・型に反映されます。<code>input: false</code> の列はクライアントから書けず、<code>returned: false</code> の列はレスポンスから外れます。テーブル名や列名は <code>modelName</code>・<code>fields</code> で付け替えられます。</li>
+<li><strong>ID：</strong>既定は文字列のランダム ID。<code>advanced.database.generateId</code> に <code>"serial"</code> や <code>"uuid"</code> を指定すると、連番の数値や UUID に変えられます。</li>
+<li><strong>データベースフック：</strong><code>databaseHooks.user.create.before</code> のように、レコードの作成・更新の前後に処理を挟めます。</li>
+<li><strong>セカンダリストレージ：</strong><code>secondaryStorage</code> に <code>get</code>・<code>set</code>・<code>delete</code> を持つキーバリューストア（<code>@better-auth/redis-storage</code> など）を渡すと、セッション・検証値・レート制限のカウンターをそちらに置きます。</li>
+</ul>
+</section>
+
+<section id="session" aria-labelledby="session-title">
+<h2 class="sec-head" id="session-title">05 — セッション：既定は DB に置く不透明トークン。クッキーキャッシュで DB 参照を減らす</h2>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>設定</th><th>既定値</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>session.expiresIn</code></td><td>7 日</td><td>セッションの有効期限</td></tr>
+<tr><td><code>session.updateAge</code></td><td>1 日</td><td>使われたときに、前回からこの時間が過ぎていれば期限を「今 + expiresIn」に延ばす。<code>disableSessionRefresh</code> で止められる</td></tr>
+<tr><td><code>session.freshAge</code></td><td>1 日</td><td>作成からこの時間内のセッションだけを「新しい」とみなし、一部の重要な操作で要求する。<code>0</code> で検査なし</td></tr>
+<tr><td><code>session.deferSessionRefresh</code></td><td>false</td><td>true にすると <code>GET /get-session</code> が書き込みをせず <code>needsRefresh: true</code> を返し、クライアントが POST で更新する。読み取り専用レプリカ向け</td></tr>
+<tr><td><code>session.cookieCache</code></td><td>無効</td><td>セッションの中身を短命の署名付きクッキー <code>session_data</code> に入れ、<code>maxAge</code> の間は DB を見ない</td></tr>
+</tbody>
+</table>
+</div>
+<h3>クッキーキャッシュの 3 方式</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th><code>strategy</code></th><th>形式</th><th>中身を読めるか</th><th>使いどころ</th></tr></thead>
+<tbody>
+<tr><td><code>compact</code>（既定）</td><td>base64url ＋ HMAC-SHA256 の署名</td><td>読める（改ざんは不可）</td><td>最も小さい。Better Auth の内部でだけ使う場合</td></tr>
+<tr><td><code>jwt</code></td><td>標準の JWT（既定は秘密鍵による HS256）</td><td>読める（改ざんは不可）</td><td>外部ツールで検証したい場合。JWT プラグインの <code>sessionCookieCache: true</code> で JWKS の非対称鍵に切り替えられる</td></tr>
+<tr><td><code>jwe</code></td><td>JWE（A256CBC-HS512、HKDF で鍵導出）</td><td>読めない</td><td>セッションの中身をクライアントに見せたくない場合。最も大きい</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-callout warn"><strong>失効との関係：</strong>クッキーキャッシュを有効にすると、別の端末で失効させたセッションが <code>maxAge</code> の間は有効に見え続けます。サーバーは他の端末のクッキーを消せないためです。ユーザー更新、セッション一覧、API キーの作成、パスキー登録など一部のルートは常に DB やセカンダリストレージで確かめますが、即時の失効が必要なら <code>maxAge</code> を短くするか、<code>disableCookieCache: true</code> で取り直します。</div>
+<h3>ステートレスと保存先の組み合わせ</h3>
+<ul>
+<li><strong>ステートレス：</strong><code>database</code> を渡さないと、セッションをクッキーキャッシュだけで扱います。サーバーは署名と期限だけを確かめ、DB を参照しません。<code>refreshCache</code> でクッキーの更新、バージョンを上げることで全セッションの一括無効化ができます。</li>
+<li><strong>セカンダリストレージ：</strong>渡すとセッションは DB ではなくそちらに入ります。<code>storeSessionInDatabase: true</code> で両方に書きます。<code>AGENTS.md</code> は、セカンダリストレージにトランザクション・アトミックな比較交換・DB のセッションフックを期待しないよう注意しています。</li>
+</ul>
+</section>
+
+<section id="plugins" aria-labelledby="plugins-title">
+<h2 class="sec-head" id="plugins-title">06 — プラグイン：エンドポイント、スキーマ、フックをまとめて足す単位</h2>
+<p>サーバー側は <code>betterAuth({ plugins: [...] })</code>、クライアント側は <code>createAuthClient({ plugins: [...] })</code> に同じ機能のプラグインを入れます。多くのプラグインは両方が必要です。ドキュメントは次のように分類しています。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>分類</th><th>プラグイン</th></tr></thead>
+<tbody>
+<tr><td>認証</td><td>2FA（TOTP・OTP・バックアップコード）、Username、Anonymous、Phone Number、Magic Link、Email OTP、Passkey、Generic OAuth、One Tap、SIWE（Ethereum でサインイン）</td></tr>
+<tr><td>認可</td><td>Admin、Organization（メンバー・招待・ロール・チーム）、API Key、Agent Auth</td></tr>
+<tr><td>OAuth・OIDC プロバイダー</td><td>OAuth Provider（自分のアプリを OAuth 2.1・OIDC の認可サーバーにする）、MCP、Device Authorization、CIMD</td></tr>
+<tr><td>エンタープライズ</td><td>SSO（OIDC・SAML）、SCIM</td></tr>
+<tr><td>ユーティリティ</td><td>Bearer、Captcha、Have I Been Pwned、i18n、Last Login Method、Multi Session、OAuth Proxy、One-Time Token、Open API、JWT、Test Utils</td></tr>
+<tr><td>決済など</td><td>Stripe（リポジトリ内）。Polar・Autumn・Dodo Payments・Creem・Chargebee・Commet・Dub は各サービスが出しているパッケージ</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-code-block"><pre><code>import { betterAuth } from "better-auth";
+import { twoFactor, organization } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
+
+export const auth = betterAuth({
+  <span class="c">// ...</span>
+  plugins: [twoFactor(), organization(), passkey()],
+});
+
+<span class="c">// クライアント側にも対応するプラグインを入れる</span>
+import { twoFactorClient, organizationClient } from "better-auth/client/plugins";
+import { passkeyClient } from "@better-auth/passkey/client";
+export const authClient = createAuthClient({
+  plugins: [twoFactorClient(), organizationClient(), passkeyClient()],
+});
+<span class="c">// → authClient.twoFactor.enable(...)、authClient.organization.create(...) が型付きで生える</span></code></pre></div>
+<h3>サーバープラグインが持てるもの（<code>BetterAuthPlugin</code>）</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>フィールド</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>プラグインの識別子</td></tr>
+<tr><td><code>endpoints</code></td><td><code>createAuthEndpoint(path, options, handler)</code> で作るエンドポイント。<code>auth.api</code> とクライアントの両方に型付きで現れる。パスは kebab-case、GET は読み取り・POST は変更、プラグイン名を接頭辞にする決まり</td></tr>
+<tr><td><code>schema</code>・<code>migrations</code></td><td>追加するテーブルと列。CLI がマイグレーションに含める</td></tr>
+<tr><td><code>hooks.before</code>・<code>hooks.after</code></td><td><code>matcher</code> で対象を選び、他のエンドポイントの前後に処理を挟む</td></tr>
+<tr><td><code>middlewares</code>・<code>onRequest</code>・<code>onResponse</code></td><td>パス単位のミドルウェア、ルーター全体の前後処理（03 の図）</td></tr>
+<tr><td><code>init</code></td><td>起動時にコンテキストやオプションを差し込む</td></tr>
+<tr><td><code>rateLimit</code></td><td>パスごとのレート制限ルール（2FA は <code>/two-factor/*</code> を 10 秒に 3 回）</td></tr>
+<tr><td><code>$ERROR_CODES</code>・<code>$Infer</code></td><td>エラーコードと、型推論用に公開する型</td></tr>
+</tbody>
+</table>
+</div>
+<p>エンドポイントのハンドラーは <code>ctx.context</code> から <code>adapter</code>（ORM 風の DB 操作）、<code>internalAdapter</code>（<code>createSession</code> などコアの DB 操作）、<code>createAuthCookie</code>、<code>isTrustedOrigin</code>、<code>logger</code> などを使えます。クライアントプラグインは <code>$InferServerPlugin</code> でサーバープラグインの型を受け取り、<code>getActions</code>・<code>getAtoms</code>・<code>atomListeners</code> で独自メソッドや状態を足します。<code>AGENTS.md</code> は、プラグインの振る舞いはそのプラグインの中で解決し、共有の <code>BetterAuthPlugin</code> 型を広げる変更は事前に議論するよう求めています。</p>
+</section>
+
+<section id="client" aria-labelledby="client-title">
+<h2 class="sec-head" id="client-title">07 — クライアントと型推論：サーバーの設定から、メソッドとセッションの型が決まる</h2>
+<div class="card-grid">
+<div class="ve-card">
+<h3>リアクティブなセッション</h3>
+<p><code>useSession()</code> は nanostores で実装され、React・Vue・Svelte・Solid のそれぞれの書き方で返ります。サインアウトなどでセッションが変わると UI に反映されます。HTTP には better-fetch を使い、<code>fetchOptions</code> で <code>onSuccess</code>・<code>onError</code> を渡せます。</p>
+</div>
+<div class="ve-card">
+<h3>パスからメソッド名への変換</h3>
+<p>エンドポイントのパスがクライアントのメソッドになります。<code>/sign-in/email</code> は <code>authClient.signIn.email()</code>、<code>/two-factor/enable</code> は <code>authClient.twoFactor.enable()</code>。返り値は <code>{ data, error }</code> です。</p>
+</div>
+<div class="ve-card">
+<h3><code>$Infer</code></h3>
+<p><code>typeof auth.$Infer.Session</code> や <code>typeof authClient.$Infer.Session</code> で、プラグインが足した列を含む <code>{ user, session }</code> の型が得られます。</p>
+</div>
+<div class="ve-card">
+<h3>追加の列をクライアントに伝える</h3>
+<p>サーバーとクライアントが同じプロジェクトなら <code>inferAdditionalFields&lt;typeof auth&gt;()</code>。別プロジェクトなら列の定義を手で渡します。</p>
+</div>
+</div>
+<div class="ve-code-block"><pre><code><span class="c">// サーバー側で直接呼ぶ（Next.js の Server Component など）</span>
+import { headers } from "next/headers";
+const session = await auth.api.getSession({ headers: await headers() });
+<span class="c">// ヘッダーなしの呼び出しは誤用、ヘッダーはあるがクッキーがない場合は正しく null が返る</span>
+
+<span class="c">// Server Action から Set-Cookie を反映させるには nextCookies() を最後のプラグインに入れる</span>
+import { nextCookies } from "better-auth/next-js";
+betterAuth({ plugins: [/* ... */, nextCookies()] });</code></pre></div>
+<p>モバイルとデスクトップには <code>@better-auth/expo</code>（Expo・React Native）と <code>@better-auth/electron</code> があり、Expo ではアプリのスキームへのディープリンクで OAuth から戻り、<code>expo-secure-store</code> にセッションを保存します。</p>
+</section>
+
+<section id="security" aria-labelledby="security-title">
+<h2 class="sec-head" id="security-title">08 — セキュリティの既定値：何もしなくても効くものと、自分で設定するもの</h2>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>項目</th><th>既定の挙動</th></tr></thead>
+<tbody>
+<tr><td>パスワードのハッシュ</td><td>scrypt。Node.js・Bun・Deno では <code>node:crypto</code> の scrypt（libuv のスレッドプールで非同期）、それ以外のランタイムでは <code>@noble/hashes</code> の純 JavaScript 実装。<code>emailAndPassword.password.hash</code>・<code>verify</code> で差し替え可能</td></tr>
+<tr><td>CSRF</td><td>状態を変える操作は <code>application/json</code> などシンプルでないリクエストを要求し、<code>Origin</code> を <code>trustedOrigins</code> と照合する。クッキーは <code>SameSite=Lax</code>。クッキーのない初回ログインでは Fetch Metadata（<code>Sec-Fetch-Site</code> など）でクロスサイトのナビゲーションを拒否する</td></tr>
+<tr><td><code>trustedOrigins</code></td><td>既定はアプリのベース URL だけ。ワイルドカード、<code>myapp://</code> のようなカスタムスキーム、リクエストに応じて返す関数も指定できる。リダイレクト先の <code>callbackURL</code> もこの一覧で検査する</td></tr>
+<tr><td>OAuth</td><td><code>state</code> と PKCE で検証する。GET で状態が変わる OAuth コールバックも <code>state</code>・<code>nonce</code> で確かめる</td></tr>
+<tr><td>レート制限</td><td>本番では全体で 10 秒に 100 回、<code>/sign-in/email</code> は 10 秒に 3 回。開発モードでは無効。IP は既定で <code>X-Forwarded-For</code> から読む</td></tr>
+<tr><td>秘密鍵のローテーション</td><td><code>BETTER_AUTH_SECRETS</code>（複数形）または <code>secrets</code> でバージョン付きの鍵を並べると、新しい鍵で暗号化・署名しつつ古い鍵のデータも読める。DB のマイグレーションは不要で、次に書くときに再暗号化される</td></tr>
+<tr><td>テレメトリー</td><td>匿名の利用統計は既定で無効。<code>BETTER_AUTH_TELEMETRY_DEBUG=1</code> で送信内容をコンソールに出して確認できる</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-callout warn"><strong>自分のルートから <code>auth.api</code> を呼ぶ場合：</strong>CSRF の Origin 検査、<code>callbackURL</code>・<code>redirectTo</code> などの <code>trustedOrigins</code> 検査、レート制限は <code>auth.handler</code> を通るリクエストにだけ掛かります。ブラウザのヘッダーを渡して <code>auth.api</code> を呼んでも省かれるので、クッキー認証で状態を変える独自ルートでは <code>(await auth.$context).isTrustedOrigin(origin)</code> で Origin を確かめ、リクエスト由来のリダイレクト先も自分で検査します。</div>
+<div class="ve-callout warn"><strong>IP の取り方：</strong><code>X-Forwarded-For</code> はクライアントが自由に送れます。リバースプロキシの後ろにあるかどうかに合わせて <code>advanced.ipAddress.ipAddressHeaders</code> を設定しないと、レート制限を回避されます。</div>
+</section>
+
+<section id="packages" aria-labelledby="packages-title">
+<h2 class="sec-head" id="packages-title">09 — パッケージ構成と CLI：pnpm と Turborepo のモノレポ</h2>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>場所</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>packages/better-auth</code></td><td>本体。<code>better-auth</code>・<code>/minimal</code>・<code>/client</code>・<code>/react</code>・<code>/vue</code>・<code>/svelte</code>・<code>/solid</code>・<code>/plugins</code>・<code>/next-js</code>・<code>/node</code>・<code>/adapters/*</code> などのエントリポイントを持つ</td></tr>
+<tr><td><code>packages/core</code></td><td><code>@better-auth/core</code>。オプションとプラグインの型、エンドポイント作成、エラー、36 のソーシャルプロバイダー、計装（OpenTelemetry の span 属性）</td></tr>
+<tr><td><code>packages/*-adapter</code></td><td>Kysely・Drizzle・Prisma・MongoDB・メモリのアダプター。DB 方言の差はアダプター側で吸収する方針</td></tr>
+<tr><td><code>packages/cli</code></td><td>npm の <code>auth</code> パッケージ（旧名 <code>@better-auth/cli</code>）。<code>generate</code>・<code>migrate</code>・<code>check</code>・<code>init</code>・<code>secret</code>・<code>info</code>・<code>upgrade</code>・<code>create-admin</code>・<code>mcp</code></td></tr>
+<tr><td><code>packages/passkey</code>・<code>sso</code>・<code>scim</code>・<code>api-key</code>・<code>oauth-provider</code>・<code>mcp</code>・<code>cimd</code>・<code>stripe</code></td><td>依存が重い・用途が限られるプラグインを別パッケージにしたもの</td></tr>
+<tr><td><code>packages/expo</code>・<code>electron</code>・<code>redis-storage</code>・<code>i18n</code>・<code>telemetry</code>・<code>test-utils</code></td><td>モバイル・デスクトップ連携、Redis のセカンダリストレージ、エラーメッセージの翻訳、テレメトリー、アダプター開発用のテスト</td></tr>
+<tr><td><code>docs/</code>・<code>demo/</code>・<code>e2e/</code>・<code>test/</code></td><td>ドキュメントサイト、サンプルアプリ、Playwright を含む E2E（smoke・adapter・integration）、共有のテスト</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>better-auth</code> 本体の実行時依存は、<code>better-call</code>（ルーター）、<code>kysely</code>、<code>jose</code>（JWT）、<code>@noble/ciphers</code>・<code>@noble/hashes</code>（暗号）、<code>@better-fetch/fetch</code>、<code>nanostores</code>、<code>zod</code>、<code>defu</code> と社内パッケージです。</p>
+</section>
+
+<section id="dev" aria-labelledby="dev-title">
+<h2 class="sec-head" id="dev-title">10 — 開発の進め方：main は安定版、next はベータ版</h2>
+<ul>
+<li><strong>ブランチ：</strong><code>main</code> は安定版の系統で、バグ修正・セキュリティ・互換性を壊さない改善を出します。<code>next</code> はベータの系統で、新機能・リファクタリング・アダプターの新しい契約・破壊的変更をベータ期間を経て出します。<code>minor</code>・<code>major</code> の changeset を持つ PR は自動で <code>next</code> に回されます。</li>
+<li><strong>changeset：</strong><code>packages/**</code> を触る PR には利用者に見える変更 1 つにつき 1 つの changeset が要ります。確認時点で <code>.changeset/</code> に未リリースの changeset が 226 件ありました。</li>
+<li><strong>コードの決まり：</strong><code>any</code> と class を使わない、<code>Buffer</code> ではなく <code>Uint8Array</code>、Node.js・Bun・Deno・Cloudflare Workers の全部で動くこと（モジュールスコープの I/O を避ける）。整形とリントは Biome と Lefthook でコミット時に走ります。</li>
+<li><strong>テスト：</strong>Vitest が中心で、<code>better-auth/test</code> の <code>getTestInstance()</code> を使います。既定のテスト DB はメモリ上の SQLite。バグ修正は契約違反であることを確かめてから、失敗するテストを先に書くことを求めています。</li>
+<li><strong>バグかどうかの判断：</strong><code>AGENTS.md</code> は「再現するエラーが自動的にバグとは限らない。ドキュメント・型・実行時の意味の契約に反していることを先に示す」と書き、長く続くエンドポイントのメタデータ（<code>requireHeaders</code> など）も API の契約として扱うよう求めています。</li>
+</ul>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
+<ul>
+<li><strong><code>AsyncLocalStorage</code> が要る：</strong>同時に来たリクエストを分けるために使います。Cloudflare Workers では Node.js 互換を有効にし、<code>edge</code>・<code>browser</code> のエクスポートを選ぶバンドルでは <code>globalThis.AsyncLocalStorage</code> などで実装に届くようにします。</li>
+<li><strong>メールは必須で一意：</strong>電話番号や匿名ログインでもユーザーにはメールが必要で、プレースホルダーか一時的なメールが入ります。メールを主キーにした既存システムとの統合では、この前提を確かめます。</li>
+<li><strong>クッキーキャッシュと失効：</strong>有効にすると、失効が最大 <code>maxAge</code> だけ遅れます（05）。</li>
+<li><strong>レート制限は開発で無効：</strong>本番相当の挙動をテストで確かめたいときは <code>rateLimit.enabled: true</code> にします。<code>auth.api</code> からの呼び出しには掛かりません。</li>
+<li><strong>CLI の名前が変わった：</strong>現行は <code>npx auth@latest</code> です。古い記事の <code>@better-auth/cli</code> は旧名です。</li>
+<li><strong>安定版とベータ版の差：</strong>1.8 系のベータには破壊的変更が入り得ます。ドキュメントを読むときは、使っているバージョンの系統に合わせます。</li>
+<li><strong>Safari と別ドメイン：</strong>フロントエンドと認証サーバーが別ドメインだと、Safari の ITP でクッキーが送られないことがあります。ドキュメントはリバースプロキシで同一オリジンにするか、共通の親ドメインのサブドメインに置く構成を勧めています。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/better-auth/better-auth">better-auth/better-auth</a> — README.md、AGENTS.md、CONTRIBUTING.md、<code>packages/better-auth/CHANGELOG.md</code>（1.7.30）、<code>packages/*/package.json</code>、<code>pnpm-workspace.yaml</code></li>
+<li>ドキュメント（<code>docs/content/docs/</code>）：introduction、installation、basic-usage、concepts（api・client・cookies・database・hooks・plugins・rate-limit・session-management・typescript・cli）、reference（security・telemetry・options）、plugins/meta.json</li>
+<li>ソース：<code>packages/better-auth/src/auth/base.ts</code>（<code>createBetterAuth</code>）、<code>api/index.ts</code>（<code>getEndpoints</code>・<code>router</code>）、<code>api/dispatch.ts</code>（<code>getHooks</code>）、<code>crypto/password.ts</code>、<code>cookies/index.ts</code>、<code>packages/core/src/types/plugin.ts</code>、<code>packages/core/src/social-providers/index.ts</code></li>
+<li><a href="https://better-auth.com">better-auth.com</a>、<a href="https://www.npmjs.com/package/better-auth">npm の better-auth</a>、<a href="https://github.com/bekacru/better-call">better-call</a></li>
+</ul>
+<p class="source-note">確認日: 2026-12-13 · ソース: <a href="https://github.com/better-auth/better-auth/tree/14b6a8cd6">14b6a8cd6</a>（2026-12-12、main）、<code>packages/better-auth/package.json</code> のバージョン 1.7.30。原文は英語で、本ページの引用・要約は日本語訳です。ライブラリの実行やテストはしておらず、ソースとドキュメントの記述にもとづきます。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
