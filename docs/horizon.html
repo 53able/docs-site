@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Horizon — Minecraft: Java Edition 26.3 を Rust で書き直したクライアントとサーバー</title>
+  <meta name="description" content="horizon-rust/horizon の解説。Minecraft: Java Edition 26.3 のクライアントと専用サーバーを Rust で再実装する非公式プロジェクト。導入手順、正規のゲームからのデータ準備、engine・platform・Horizon の 3 層構成、バニラとの照合テスト、専用サーバーの設定、3 種類の Mod、性能の測定値、開発体制、ビルド方法、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Horizon — Minecraft: Java Edition 26.3 を Rust で書き直したクライアントとサーバー">
+  <meta property="og:description" content="horizon-rust/horizon の解説。Minecraft: Java Edition 26.3 のクライアントと専用サーバーを Rust で再実装する非公式プロジェクト。導入手順、正規のゲームからのデータ準備、engine・platform・Horizon の 3 層構成、バニラとの照合テスト、専用サーバーの設定、3 種類の Mod、性能の測定値、開発体制、ビルド方法、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/horizon.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Horizon — Minecraft: Java Edition 26.3 を Rust で書き直したクライアントとサーバー">
+  <meta name="twitter:description" content="horizon-rust/horizon の解説。Minecraft: Java Edition 26.3 のクライアントと専用サーバーを Rust で再実装する非公式プロジェクト。導入手順、正規のゲームからのデータ準備、engine・platform・Horizon の 3 層構成、バニラとの照合テスト、専用サーバーの設定、3 種類の Mod、性能の測定値、開発体制、ビルド方法、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Sometype+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.53 0.15 35);
+      --chart-2: oklch(0.52 0.1 235);
+      --chart-3: oklch(0.42 0.13 35);
+      --chart-4: oklch(0.74 0.09 90);
+      --chart-5: oklch(0.58 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #7a3420;
+      --font-body: 'Rubik', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Sometype Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.77 0.13 38);
+        --chart-2: oklch(0.78 0.09 230);
+        --chart-3: oklch(0.86 0.08 42);
+        --chart-4: oklch(0.8 0.09 90);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #f5c3ae;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.53 0.15 35 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.77 0.13 38 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid h3 { margin-top: .25rem; }
+    .card-grid p:last-child, .card-grid ul:last-child { margin-bottom: 0; }
+    .showcase { margin: 1.25rem 0; }
+    .showcase img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #000; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+    .bar-row { display: grid; grid-template-columns: 9rem 1fr 5.5rem; gap: .75rem; align-items: center; margin: .5rem 0; font-size: .875rem; }
+    .bar-track { height: .9rem; background: var(--muted); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--chart-2); border-radius: 999px; min-width: 3px; }
+    .bar-fill.native { background: var(--chart-1); }
+    .bar-val { font-family: var(--font-mono); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-group { margin: 1rem 0 1.5rem; }
+    .bar-group h3 { font-size: .9375rem; margin: 0 0 .35rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 760px) { .card-grid.three { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+      .bar-row { grid-template-columns: 1fr 4.5rem; }
+      .bar-row .bar-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Horizon</div>
+<a href="#overview">概要</a>
+<a href="#start">始め方</a>
+<a href="#prepare">ゲームデータの準備</a>
+<a href="#layers">3 層の構成</a>
+<a href="#runtime">実行時の役割</a>
+<a href="#parity">バニラとの照合</a>
+<a href="#server">専用サーバー</a>
+<a href="#mods">Mod</a>
+<a href="#perf">性能</a>
+<a href="#extras">そのほかの機能</a>
+<a href="#process">開発体制と配布</a>
+<a href="#build">ソースからビルド</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Horizon</h1>
+<p class="subtitle">horizon-rust/horizon · Rust（wgpu） · 対象は Minecraft: Java Edition 26.3 のみ · Windows（x64 ／ ARM64）／ macOS 12 以降 ／ Linux（x86-64） · 配布は Nightly · LGPL-3.0-or-later · Mojang ／ Microsoft とは無関係の非公式プロジェクト</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — Minecraft 26.3 のクライアントとサーバーを Rust で書き直し、既存のワールドとサーバーをそのまま使う</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">RUST · WGPU · MINECRAFT 26.3 · CLIENT + SERVER + MOD API</span>
+<p class="hero-title"><strong>バニラの 26.3 を仕様とみなし、同じ入力に同じ結果を返すかを本物のゲームと機械的に比べながら作る再実装。</strong></p>
+<p>Horizon は Java で動く Minecraft の改造版ではなく、地形生成・Mob・レッドストーン・描画・通信までを Rust で書いた別のプログラムです。セーブデータはバニラと同じ Anvil 形式で読み書きし、バニラのサーバーに参加でき、バニラのクライアントを Horizon のサーバーに受け入れることもできます。</p>
+<p>Minecraft のコードや素材は含まれません。遊ぶには Java Edition の所有が必要で、ランチャーが手元の正規のゲームから必要なデータを作ります。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">26.3</div><div class="ve-kpi-card__label">対象バージョン（プロトコル 777、データ 5023）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">712</div><div class="ve-kpi-card__label">バニラと比べる照合スクリプト</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">3 種</div><div class="ve-kpi-card__label">Mod の形式（コンテンツ・ネイティブ・WebAssembly）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">約 320 万</div><div class="ve-kpi-card__label">Rust の行数（テストと生成物を含む）</div></div>
+</div>
+<p>最初のコミットは 2026-10-03 で、確認時点のコミット数は約 53,000 です。公式ドキュメントは、コードの大半を AI エージェントが書いていると明記しています（<a href="#process">開発体制と配布</a>）。</p>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">02 — 始め方：ランチャーで入れ、自分の Minecraft からデータを作って遊ぶ</h2>
+<ol class="steps">
+<li><h3>公式の場所からランチャーを取得する</h3>
+<p>配布元は <a href="https://playhorizon.dev/download">playhorizon.dev</a> と <a href="https://github.com/horizon-rust/horizon/releases">GitHub の Releases</a> だけです。2026 年 11 月には、よく似たドメインと偽の GitHub リポジトリで認証情報を盗むマルウェアを配る活動が確認されています。</p></li>
+<li><h3>Minecraft のデータを用意する</h3>
+<p>公式ランチャーで 26.3 を入れて一度起動しておくか、Horizon のランチャーに Microsoft アカウントでサインインします。後者は、所有を確認したうえで Mojang のサーバーから直接ダウンロードします。</p></li>
+<li><h3>Play を押す</h3>
+<p>初回はデータの準備が走り、終わるとゲームが起動します。ランチャーは本体も自分自身も自動で更新します。</p></li>
+</ol>
+<p>同じ操作はコマンドでもできます。</p>
+<div class="ve-code-block"><pre><code>horizon-launcher install latest
+horizon-launcher account sign-in        <span class="c"># ブラウザに入力するコードが出る</span>
+horizon-launcher prepare --download     <span class="c"># 手元のゲームを使うなら --minecraft &lt;dir&gt;</span>
+horizon-launcher play</code></pre></div>
+<p>macOS 版は Apple の公証を受けておらず、Windows 版にもコード署名がないため、初回起動時に OS の警告が出ることがあります。</p>
+</section>
+
+<section id="prepare" aria-labelledby="prepare-title">
+<h2 class="sec-head" id="prepare-title">03 — ゲームデータの準備：horizon-prepare が正規の jar から作る</h2>
+<p>リポジトリにも配布物にも Minecraft のファイルは入っていません。<code>horizon-prepare</code> がプレイヤーのコピーを読み、固定されたチェックサムと照合してから、Horizon が使う形に変換します。クライアントも専用サーバーも、この変換済みデータを読んで動きます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 300" role="img" aria-labelledby="prep-svg-title">
+<title id="prep-svg-title">データ準備の流れ。左の入力は、プレイヤーが所有する Minecraft 26.3 のクライアント jar、サーバー jar、音声などのアセット。中央の horizon-prepare が research-lock.json のチェックサムと照合し、Java 25 でバニラのデータ生成器と小さな書き出しプログラムを動かし、アセットとデータを取り出す。右の出力は変換済みリソースで、horizon-client と horizon-server の両方が読む。</title>
+<defs><marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="20" width="210" height="60" rx="8"/><text x="115" y="46" text-anchor="middle">クライアント jar</text><text x="115" y="66" text-anchor="middle" class="small">公式ランチャーか Mojang から</text>
+<rect x="10" y="110" width="210" height="60" rx="8"/><text x="115" y="136" text-anchor="middle">サーバー jar</text><text x="115" y="156" text-anchor="middle" class="small">26.3.json の URL から</text>
+<rect x="10" y="200" width="210" height="60" rx="8"/><text x="115" y="226" text-anchor="middle">アセット</text><text x="115" y="246" text-anchor="middle" class="small">音声は約 380 MB</text>
+<rect class="fix" x="300" y="40" width="300" height="200" rx="8"/>
+<text x="450" y="72" text-anchor="middle" class="mono">horizon-prepare</text>
+<text x="450" y="108" text-anchor="middle" class="small">1. research-lock.json の値と照合</text>
+<text x="450" y="138" text-anchor="middle" class="small">2. Java 25 でバニラのデータ生成器と</text>
+<text x="450" y="156" text-anchor="middle" class="small">書き出しプログラムを実行</text>
+<text x="450" y="186" text-anchor="middle" class="small">3. jar の素材とデータを取り出す</text>
+<text x="450" y="216" text-anchor="middle" class="small">4. 音声をコピー（SHA-1 を確認）</text>
+<path d="M220,50 L296,90" marker-end="url(#arr-p)"/>
+<path d="M220,140 L296,140" marker-end="url(#arr-p)"/>
+<path d="M220,230 L296,190" marker-end="url(#arr-p)"/>
+<rect class="alt" x="660" y="100" width="130" height="80" rx="8"/><text x="725" y="134" text-anchor="middle" class="small">変換済みリソース</text><text x="725" y="156" text-anchor="middle" class="small">（手元だけに置く）</text>
+<path d="M600,140 L656,140" marker-end="url(#arr-p)"/>
+<rect x="830" y="50" width="120" height="56" rx="8"/><text x="890" y="83" text-anchor="middle" class="small">クライアント</text>
+<rect x="830" y="174" width="120" height="56" rx="8"/><text x="890" y="207" text-anchor="middle" class="small">専用サーバー</text>
+<path d="M790,125 L826,90" marker-end="url(#arr-p)"/>
+<path d="M790,155 L826,192" marker-end="url(#arr-p)"/>
+</svg>
+<figcaption><code>docs/native-client.md</code> の「Run from a checkout」と <code>docs/launcher-preparation.md</code> をもとに作図。</figcaption>
+</figure>
+<p>Java が要るのはこの準備だけで、プレイヤーが動かすゲーム、サーバー、ランチャーはすべて Rust です。<code>horizon-prepare --check</code> で、データがそろっていて最新かを確認できます。リポジトリ側では <code>tools/check_public_tree.py</code> がすべての PR で走り、ゲームのファイルや逆コンパイルしたコードの混入を防ぎます。</p>
+</section>
+
+<section id="layers" aria-labelledby="layers-title">
+<h2 class="sec-head" id="layers-title">04 — 3 層の構成：バニラそのもの、拡張の土台、Horizon 独自の機能を分ける</h2>
+<p>コードは engine・platform・Horizon の 3 層に分かれ、どの層がどの層に依存してよいかを CI（<code>tools/check_layers.py</code>）が検査します。下の層が上の機能を必要とするときは、下の層が登録口を用意し、上の層がそこに差し込みます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 400" role="img" aria-labelledby="layer-svg-title">
+<title id="layer-svg-title">3 層の依存関係。上から Horizon 層、platform 層、engine 層。Horizon 層は cosmetics、friends、telemetry、horizon-server、launcher などで、platform の公開 API だけを使う。platform 層は mod API、Mod ホスト、シェーダー API、HDR、アンチチート、MCP などで、engine と platform に依存できる。engine 層はバニラの再現で、horizon-client、gameplay、client-render、world、protocol、items、command、core などからなり、engine だけに依存する。Horizon 層から engine 層への直接の依存は禁止。</title>
+<defs>
+<marker id="arr-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+<marker id="arr-l2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none;"/></marker>
+</defs>
+<rect class="alt" x="10" y="10" width="760" height="100" rx="8"/>
+<text x="30" y="40">Horizon 層</text><text x="30" y="62" class="small">独自の追加機能と製品部分。バニラが接続しない外部サービスのアドレスはここだけに置く</text>
+<text x="30" y="92" class="mono">cosmetics ・ friends ・ relay ・ telemetry ・ server ・ launcher/</text>
+<rect class="fix" x="10" y="150" width="760" height="100" rx="8"/>
+<text x="30" y="180">platform 層</text><text x="30" y="202" class="small">Mod・移植・Horizon 層が使う公開 API。ブランド名も組み込みアドレスも持たない</text>
+<text x="30" y="232" class="mono">mod-api ・ mod-host ・ shader-api ・ hdr ・ anticheat ・ mcp ・ theme</text>
+<rect x="10" y="290" width="760" height="100" rx="8"/>
+<text x="30" y="320">engine 層</text><text x="30" y="342" class="small">バニラ 26.3 の再現と、それを保ったままの最適化</text>
+<text x="30" y="372" class="mono">client ・ gameplay ・ client-render ・ world ・ protocol ・ items ・ command ・ core</text>
+<path d="M390,110 L390,146" marker-end="url(#arr-l)"/>
+<path d="M390,250 L390,286" marker-end="url(#arr-l)"/>
+<text x="405" y="134" class="edge-label">依存</text><text x="405" y="274" class="edge-label">依存</text>
+<path class="in back" d="M770,60 L850,60 L850,340 L774,340" marker-end="url(#arr-l2)"/>
+<text x="862" y="196" class="edge-label in">直接の</text><text x="862" y="214" class="edge-label in">依存は禁止</text>
+</svg>
+<figcaption><code>docs/layers.md</code> をもとに作図。クレート名は先頭の <code>horizon-</code> を省略。移行の途中で、一部の Horizon 機能はまだ engine のクレート内に残っています。</figcaption>
+</figure>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>クレート</th><th>受け持つもの</th></tr></thead>
+<tbody>
+<tr><td><code>horizon-client</code></td><td>ゲームプレイのライブラリ（<code>game.rs</code> と <code>game/</code>）。専用サーバーの本体もここ。<code>horizon-gameplay</code>（サーバー側）と <code>horizon-client-gameplay</code>（クライアント側）へ順次分割中</td></tr>
+<tr><td><code>horizon-client-render</code></td><td>チャンク、メッシュ生成、光、描画、HUD、メニューと設定画面</td></tr>
+<tr><td><code>horizon-world</code></td><td>リージョンファイル、データ移行、地形生成、ブロックの挙動、レッドストーン</td></tr>
+<tr><td><code>horizon-protocol</code></td><td>プロトコル 777 のパケット、フレーミング、暗号化</td></tr>
+<tr><td><code>horizon-core</code></td><td>Java の乱数と <code>Math</code> の再現、座標、ノイズ、NBT。対象バージョンの定義</td></tr>
+<tr><td><code>horizon-mod-api</code> ／ <code>horizon-mod-host</code> ／ <code>horizon-mod-wasm</code></td><td>Mod 作者が依存する API、読み込みと呼び出し、WebAssembly の実行環境</td></tr>
+<tr><td><code>horizon-server</code></td><td><code>server.toml</code>、CLI、Web パネル、ゲーム本体の監視</td></tr>
+<tr><td><code>horizon-official</code></td><td>Horizon 層の機能を登録する公式の実行ファイル。<code>horizon-client</code> という名前で配布される</td></tr>
+<tr><td><code>launcher/</code></td><td>ランチャー（GPUI Fast 製）。独立した Cargo ワークスペース</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>horizon-world</code> や <code>horizon-protocol</code> など一部は「portable」に指定され、ウィンドウ・GPU・音声などのライブラリに依存できません。携帯機やブラウザへ移植するときの土台にするためです。追加機能を除いてビルドするには、Cargo の <code>horizon-extras</code> 機能を外します。</p>
+</section>
+
+<section id="runtime" aria-labelledby="runtime-title">
+<h2 class="sec-head" id="runtime-title">05 — 実行時の役割：一人用でもサーバースレッドがワールドを進める</h2>
+<p>バニラと同じく、一人用でもワールドの処理は内蔵サーバーが行い、画面側はその結果を表示します。専用サーバーと内蔵サーバーは同じコードで、起動時に決まる <code>ExecutionRole</code> で動作が分かれます。</p>
+<div class="card-grid three">
+<div class="ve-card"><h3><code>Client</code></h3><p>入力、描画、チャンクのメッシュ化。自分ではワールドのシミュレーションをしない。</p></div>
+<div class="ve-card"><h3><code>IntegratedServer</code></h3><p>一人用と LAN 公開時のサーバースレッド。画面側とはメモリ上の接続でつながる。</p></div>
+<div class="ve-card"><h3><code>DedicatedServer</code></h3><p>画面のない専用サーバー。<code>horizon-server</code> が起動と監視を受け持つ。</p></div>
+</div>
+<ul>
+<li><strong>ディメンション：</strong>処理中の 1 つを <code>Game</code> のフィールドに置き、ほかは退避しておいて <code>mem::swap</code> で入れ替えます。毎 tick、プレイヤーのいるディメンションをオーバーワールド、ネザー、エンドの順に進めます。</li>
+<li><strong>無人のディメンション：</strong>オーバーワールド以外は、300 tick 誰もいなければ保存して閉じます。</li>
+<li><strong>自動保存：</strong>約 5 分（20 TPS で 6,000 tick）ごと、チャンクの破棄時、終了時に保存します。</li>
+</ul>
+</section>
+
+<section id="parity" aria-labelledby="parity-title">
+<h2 class="sec-head" id="parity-title">06 — バニラとの照合：同じ入力を本物のゲームと Horizon に渡し、出力を比べる</h2>
+<p>このプロジェクトの品質保証の中心は「ハーネス」と呼ぶ照合テストです。期待値を人が書くのではなく、実際の 26.3 の jar を動かして得た結果を正解として使います。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 250" role="img" aria-labelledby="par-svg-title">
+<title id="par-svg-title">ハーネスの仕組み。Python スクリプト tools/test_名前_parity.py が同じ入力を 2 つに渡す。上の経路は Java のオラクルで、本物の Minecraft 26.3 のコードを呼ぶ。下の経路は Rust のプローブで、Horizon のコードを呼ぶ。両方の出力を比較し、違いがあれば失敗する。</title>
+<defs>
+<marker id="arr-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker>
+<marker id="arr-h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-2); stroke: none;"/></marker>
+</defs>
+<rect x="10" y="85" width="230" height="80" rx="8"/><text x="125" y="118" text-anchor="middle">同じ入力</text><text x="125" y="142" text-anchor="middle" class="mono">test_*_parity.py</text>
+<rect class="alt" x="330" y="15" width="330" height="80" rx="8"/><text x="495" y="48" text-anchor="middle">Java のオラクル</text><text x="495" y="72" text-anchor="middle" class="small">本物の Minecraft 26.3 のコードを呼ぶ</text>
+<rect class="fix" x="330" y="155" width="330" height="80" rx="8"/><text x="495" y="188" text-anchor="middle">Rust のプローブ</text><text x="495" y="212" text-anchor="middle" class="small">Horizon のコードを呼ぶ</text>
+<rect x="750" y="85" width="200" height="80" rx="8"/><text x="850" y="118" text-anchor="middle">出力を比較</text><text x="850" y="142" text-anchor="middle" class="small">違えば失敗</text>
+<path class="in" d="M240,110 L326,60" marker-end="url(#arr-h2)"/>
+<path d="M240,140 L326,190" marker-end="url(#arr-h)"/>
+<path class="in" d="M660,60 L746,110" marker-end="url(#arr-h2)"/>
+<path d="M660,190 L746,140" marker-end="url(#arr-h)"/>
+</svg>
+<figcaption><code>CONTRIBUTING.md</code> の「Vanilla first, then better」と <code>docs/parity-workflow.md</code> をもとに作図。</figcaption>
+</figure>
+<div class="ve-code-block"><pre><code>python3 tools/parity.py                         <span class="c"># 入力が変わったもの、未合格のものだけ実行</span>
+python3 tools/parity.py mob_ai sculk            <span class="c"># 名前で指定</span>
+python3 tools/parity.py --changed origin/main   <span class="c"># ブランチの変更が影響する分</span>
+python3 tools/port_ledger.py where KineticWeapon.damageEntities   <span class="c"># バニラのメソッドの移植先を探す</span></code></pre></div>
+<p>ハーネスと別に、<strong>移植台帳</strong>（<code>tools/port_ledger.py</code>）がバニラの全メソッドと Rust の関数を対応づけます。確認時点の <code>docs/status.md</code> は次の状態です。</p>
+<ul>
+<li>台帳が見つけた「プレイヤーが気づく差」は 833 件で、未解決は 0 件。</li>
+<li>14 の分野すべてが自己採点で満点の 1。例えば地形生成は、3 つのディメンションで 2,352 チャンクがバニラと一致。</li>
+<li>点数は「ハーネスが調べた範囲で一致した」という意味で、最後の監査は 2026-10-13 です。<strong>ほかに違いがないことの証明ではない</strong>と、ドキュメント自身が断っています。</li>
+</ul>
+<p>高速化のための変更は、バニラの内部の処理順や乱数を厳密に守らなくてよいとされています。条件は、バニラのクライアント・サーバー・セーブと引き続き互換であることと、差がプレイヤーの頼れない部分（どちらの Mob が先に動くかなど）にとどまることです。</p>
+</section>
+
+<section id="server" aria-labelledby="server-title">
+<h2 class="sec-head" id="server-title">07 — 専用サーバー：1 つの設定ファイルとコマンドで動かす</h2>
+<p><code>horizon-server</code> は 26.3 のサーバーです。実行時に Java は不要で、バニラと Horizon のどちらのクライアントも参加できます。既存のバニラのサーバーフォルダもそのまま使え、<code>server.properties</code> は取り込まれます。</p>
+<ol class="steps">
+<li><h3>インストール</h3>
+<div class="ve-code-block"><pre><code><span class="c"># Linux（x86-64）／ macOS。署名の検証に OpenSSL 3 が必要</span>
+curl -fsSL https://dl.playhorizon.dev/install/install.sh | sh
+<span class="c"># Windows（PowerShell）</span>
+irm https://dl.playhorizon.dev/install/install.ps1 | iex</code></pre></div></li>
+<li><h3>ゲームデータを準備</h3>
+<p>公式ランチャーで一度起動した 26.3 と、Java 25、26.3 の <code>server.jar</code> が要ります。画面のないマシンでは、ランチャーの CLI でサインインから準備まで済ませる方法もあります。</p>
+<div class="ve-code-block"><pre><code>horizon-prepare --prepare --server-jar /path/to/server.jar</code></pre></div></li>
+<li><h3>初期設定と起動</h3>
+<p><code>init</code> が EULA への同意、ワールド名、ポート、ホワイトリスト、管理者を尋ね、<code>server.toml</code> を書きます。</p>
+<div class="ve-code-block"><pre><code>mkdir my-server &amp;&amp; cd my-server
+horizon-server init
+horizon-server start      <span class="c"># 前面で動かすなら run</span>
+horizon-server status     <span class="c"># TPS、MSPT、人数、メモリ</span>
+horizon-server panel      <span class="c"># Web パネルのログインリンクを発行</span></code></pre></div></li>
+</ol>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>設定・機能</th><th>既定値</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>online_mode</code></td><td><code>true</code></td><td>Mojang のアカウントを確認。<code>false</code> では誰でも任意の名前で入れる</td></tr>
+<tr><td><code>whitelist</code></td><td><code>init</code> では有効</td><td>参加できる人を限定</td></tr>
+<tr><td><code>[backups] every ／ keep</code></td><td><code>6h</code> ／ <code>12</code></td><td>自動バックアップの間隔と保持数</td></tr>
+<tr><td><code>[panel] bind</code></td><td><code>127.0.0.1:8130</code></td><td>平文 HTTP のため、ローカルか tailnet のアドレスにしか開けない。公開 IP や LAN のアドレスは拒否</td></tr>
+<tr><td><code>[engine] parallel_tick</code></td><td><code>false</code></td><td>順序に左右されない処理を複数スレッドで分担。<code>"auto"</code> は重いときだけ</td></tr>
+<tr><td><code>[anticheat]</code></td><td>有効</td><td><code>combat</code> と <code>ground</code> は対処まで行い、<code>timer</code> と <code>prediction</code> は記録のみ</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>server.toml</code> の変更は再起動後に反映されます。知らないキーや不正な値があると起動を中止するので、打ち間違いが無視されることはありません。Docker イメージは公開されておらず、<code>packaging/server/Dockerfile</code> から自分でビルドします。</p>
+</section>
+
+<section id="mods" aria-labelledby="mods-title">
+<h2 class="sec-head" id="mods-title">08 — Mod：1 つのパッケージ形式に 3 つの種類</h2>
+<p>Horizon には Java の実行環境がないため、<strong>Fabric や NeoForge の jar は標準では動きません</strong>。Java Mod をそのまま動かすには、別途ダウンロードする任意の Java ブリッジ（ベータ段階）が必要で、既定では導入も有効化もされません。標準の仕組みとしては、独自の <code>.hmod</code>（<code>horizon-mod.toml</code>・<code>assets/</code>・<code>data/</code> と、必要ならコードを収めた zip）を使います。新しく入れた Mod は、有効にするまで動きません。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<thead><tr><th>種類</th><th>中身</th><th>動き方</th><th>信頼の範囲</th></tr></thead>
+<tbody>
+<tr><td>コンテンツ Mod</td><td>ブロック、アイテム、レシピ、モデル、地形生成などのデータ</td><td>起動時に読み込む</td><td>コードを実行しない</td></tr>
+<tr><td>ネイティブ Mod</td><td>mod API を使う Rust のソース</td><td>ランチャーが手元でコンパイルし、指定された版のゲームにリンク</td><td><strong>サンドボックスなし。</strong>プレイヤーと同じ権限で動く</td></tr>
+<tr><td>WebAssembly Mod</td><td>同じ Rust のソースから作った <code>mod.wasm</code></td><td>ゲーム内のサンドボックスで実行。コンパイラ不要</td><td>時間とメモリに上限（メモリは宣言がなければ 1 GiB まで）</td></tr>
+</tbody>
+</table>
+</div>
+<h3>コードの書き方</h3>
+<p>ネイティブと WebAssembly は同じ API で書けます。<code>Hooks</code> のメソッドがゲーム内の出来事に対応し、必要なものだけ実装します。次は公式チュートリアルの、参加者に挨拶する Mod です。</p>
+<div class="ve-code-block"><pre><code>use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+
+#[derive(Default)]
+struct Mod;
+
+#[mod_api::horizon_mod]
+impl Hooks for Mod {
+    fn player_logged_in(&amp;self, host: &amp;mut dyn ServerHost, event: &amp;mut PlayerLoggedInEvent&lt;'_&gt;) {
+        let line = format!("greeter says hello, {}!", event.name);
+        if let Some(player) = host.player(event.player) {
+            let _ = player.tell(host, Text::literal(line));
+        }
+    }
+}</code></pre></div>
+<ul>
+<li><strong>event</strong> は出来事のデータで、変更できる値は書き換え可能なフィールドです。<strong>host</strong> はゲームを操作する窓口で、サーバー用とクライアント用で型が分かれ、取り違えるとコンパイルが通りません。</li>
+<li>取り消せるフックは <code>Flow::Cancel</code> を返すと動作を止め、後続の Mod を飛ばします（<code>receive_cancelled</code> を付けた Mod は呼ばれます）。順番は <code>#[listener(priority = ..)]</code> で決めます。</li>
+<li>特定のブロックやエンティティだけの動作は、フックではなく Part として対象に付けます。</li>
+</ul>
+<h3>作成とビルド</h3>
+<div class="ve-code-block"><pre><code><span class="c"># Rust 1.95 以降</span>
+cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
+cargo horizon-mod new greeter --template wasm   <span class="c"># native も選べる。省略するとコンテンツ Mod</span>
+cd greeter
+cargo horizon-mod build --wasm                  <span class="c"># target/horizon-mod/greeter.hmod ができる</span></code></pre></div>
+<p>できた <code>.hmod</code> をゲームフォルダの <code>horizon-mods/</code> に置き、<code>horizon-mods.txt</code> に <code>mod.greeter:true</code> と書くと、次の起動から有効になります。ネイティブ Mod の置き場所は <code>horizon-native-mods/</code> です。</p>
+<h3>Java の Mod を移植する</h3>
+<p>ランチャーは Modrinth の Java Mod も検索でき、jar を調べて Works ／ Partly ／ Doesn't run の 3 段階で示します。自動で移せるのはデータと素材が中心で、コードで作られた Mod は Rust への書き直しが必要です。All the Mods 10 のような大型 Modpack の移植は、設計文書の段階を含む進行中の目標です。</p>
+</section>
+
+<section id="perf" aria-labelledby="perf-title">
+<h2 class="sec-head" id="perf-title">09 — 性能：プロジェクト自身の測定値と、負けている項目</h2>
+<p>以下はすべて Horizon 側が測った値です。測定スクリプトと条件、生データはリポジトリにあります。</p>
+<h3>サーバー：ボット 100 体のときの平均 tick 時間</h3>
+<div class="bar-group" role="img" aria-label="ボット 100 体での平均 tick 時間（ミリ秒、短いほどよい）。Pumpkin 44.2、Horizon 46.7、Fabric と Lithium 70.4、Paper 73.9、バニラ 74.6。20 TPS の上限は 50 ミリ秒。">
+<div class="bar-row"><span>Pumpkin</span><div class="bar-track"><div class="bar-fill" style="width:55.3%"></div></div><span class="bar-val">44.2 ms</span></div>
+<div class="bar-row"><span>Horizon</span><div class="bar-track"><div class="bar-fill native" style="width:58.4%"></div></div><span class="bar-val">46.7 ms</span></div>
+<div class="bar-row"><span>Fabric + Lithium</span><div class="bar-track"><div class="bar-fill" style="width:88%"></div></div><span class="bar-val">70.4 ms</span></div>
+<div class="bar-row"><span>Paper</span><div class="bar-track"><div class="bar-fill" style="width:92.4%"></div></div><span class="bar-val">73.9 ms</span></div>
+<div class="bar-row"><span>バニラ</span><div class="bar-track"><div class="bar-fill" style="width:93.3%"></div></div><span class="bar-val">74.6 ms</span></div>
+</div>
+<p class="source-note">短いほどよい。20 TPS を保てる上限は 50 ms。2026-12-07、Ryzen 5 5600X の 4 コアに固定、描画距離 10、2 回の平均。Paper は回によって 54 ms と 94 ms に分かれています。</p>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>項目</th><th class="r">Horizon</th><th class="r">Pumpkin</th><th class="r">Paper</th><th class="r">バニラ</th></tr></thead>
+<tbody>
+<tr><td>CPU（100 体、100 % = 1 スレッド）</td><td class="r">182 %</td><td class="r">242 %</td><td class="r">351 %</td><td class="r">340 %</td></tr>
+<tr><td>メモリ（100 体）</td><td class="r">1,252 MB</td><td class="r">1,397 MB</td><td class="r">4,757 MB</td><td class="r">4,167 MB</td></tr>
+<tr><td>メモリ（無人）</td><td class="r">353 MB</td><td class="r">80 MB</td><td class="r">2,529 MB</td><td class="r">2,011 MB</td></tr>
+<tr><td>起動</td><td class="r">1.6 s</td><td class="r">0.1 s</td><td class="r">7.7 s</td><td class="r">6.1 s</td></tr>
+<tr><td>新しいチャンクの生成（探索 25 体）</td><td class="r">329 ／秒</td><td class="r">172 ／秒</td><td class="r">24 ／秒</td><td class="r">79 ／秒</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>負けている点：</strong>tick 時間は 10〜100 体のどの人数でも Pumpkin より 6〜18 % 長く、無人時のメモリ、起動、参加時間の中央値でも Pumpkin が上です。高速で探索すると、5 つのうち Horizon だけが 20 TPS を割りました（17.7 TPS）。</li>
+<li><strong>条件の差：</strong>Java のサーバーはヒープを 4 GB に固定しているため、メモリの差は必要量の差より大きく出ます。Horizon はアンチチートを切って測っています。Pumpkin は移動の検証をしておらず、同じ処理をしているわけではありません。</li>
+</ul>
+<h3>クライアント：描画距離 32</h3>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>場面・項目</th><th class="r">Horizon v0.2.97</th><th class="r">バニラ 26.3</th><th class="r">バニラ + 高速化 Mod</th></tr></thead>
+<tbody>
+<tr><td>村（平均 ／ 1 % low FPS）</td><td class="r">1164 ／ 416</td><td class="r">882 ／ 184</td><td class="r">926 ／ 250</td></tr>
+<tr><td>山（平均 ／ 1 % low FPS）</td><td class="r">1086 ／ 258</td><td class="r">815 ／ 55</td><td class="r">645 ／ 166</td></tr>
+<tr><td>海（平均 ／ 1 % low FPS）</td><td class="r">1189 ／ 155</td><td class="r">1223 ／ 236</td><td class="r">1017 ／ 325</td></tr>
+<tr><td>起動からタイトル画面まで</td><td class="r">2.9 s</td><td class="r">7.5 s</td><td class="r">11.0 s</td></tr>
+<tr><td>メモリ（定常時）</td><td class="r">1,730 MB</td><td class="r">2,799 MB</td><td class="r">2,895 MB</td></tr>
+</tbody>
+</table>
+</div>
+<p class="source-note">2026-10-30、Ryzen 7 9800X3D と RTX 5080、Windows 11、1280×720、3 回の平均。高速化 Mod は Sodium・Lithium・FerriteCore・ImmediatelyFast。描画 API は Horizon が Vulkan、ほかは OpenGL。</p>
+<p>海の場面では、平均はバニラと同程度で、1 % low は両方に負けています。上位の PC 1 台、約 6 週間前の版の結果なので、自分の環境では <code>horizon-client --benchmark standard --render-distance 16</code> で測れます。</p>
+</section>
+
+<section id="extras" aria-labelledby="extras-title">
+<h2 class="sec-head" id="extras-title">10 — そのほかの機能</h2>
+<div class="card-grid">
+<div class="ve-card"><h3>Play with Friends</h3><p>一人用のワールドを招待コードで公開します。接続は端末間で暗号化され、PCP・NAT-PMP・UPnP でルーターのポートを自動で開きます。直接つながらないときはリレー（<code>horizon-relay</code>）を使えますが、既定のリレーはなく、自分で立てて設定します。</p></div>
+<div class="ve-card"><h3>シェーダーパック</h3><p>WGSL で書く独自形式（shader API 0.2）と、Iris ／ OptiFine の <code>shaders/</code> 形式の両方を読みます。独自形式は <code>horizon-shader new</code> ／ <code>check</code> ／ <code>pack</code> で作り、ゲーム中に保存すると再読み込みされます。</p></div>
+<div class="ve-card"><h3>AI エージェントからの操作</h3><p><code>horizon-launcher mcp</code> を MCP サーバーとして登録すると、ランチャーのほぼ全コマンドと、起動中のゲームの操作をツールとして呼べます。ゲーム単体なら <code>horizon-ctl</code>。<code>noAi:true</code> の設定でまとめて無効にできます。</p></div>
+<div class="ve-card"><h3>画面と入力</h3><p>HDR、コントローラー、画面分割、リプレイ、動的な光源などがあります。バニラの見た目や動作を変える追加機能は、既定で無効です。</p></div>
+</div>
+<p>1.20.2 から 26.2 までのバニラサーバーにも、変換機能を使って参加できます（既定で有効）。古い版のアイテムの一部などは未対応で、完全な互換は約束されていません。</p>
+</section>
+
+<section id="process" aria-labelledby="process-title">
+<h2 class="sec-head" id="process-title">11 — 開発体制と配布：AI が書き、照合テストで確かめ、Nightly で届ける</h2>
+<ul>
+<li><strong>書き手：</strong>コードの大半は AI エージェントが書いています。エージェントの投稿には「🤖 Agent:」と付き、PR には使ったモデルとツールが記されます。すべての行を人が読んでいるわけではない、と公式ドキュメントが明言しています。</li>
+<li><strong>検査：</strong>全 PR で <code>verify</code>（整形、警告をエラー扱いする lint、テスト、ゲームファイルの混入検査）が必須です。バニラとの照合は、ハーネス関連を変える PR を除き、マージ後の main でまとめて行います。</li>
+<li><strong>配布：</strong>2026-10-28 以降、ゲームは Nightly だけです。起動して世界を描けるかの試験に通り、<code>release-blocker</code> の Issue がなければ公開され、ランチャー経由で届きます。</li>
+<li><strong>署名：</strong>配布物には署名付きの <code>SHA256SUMS</code> が付き、ランチャーと <code>horizon-server update</code> は、ダウンロードした更新を導入前に検証します。<code>--archive</code> で手元のファイルを指定した場合は、署名を検証しません。署名が保証するのは出どころで、コードの良し悪しではありません。</li>
+<li><strong>データ収集：</strong>性能統計、クラッシュ報告、バグ報告、ベンチマークの送信はすべて既定で無効です。例外は 2 つあります。匿名の「プレイ中」通知は、同意の有無にかかわらずプレイ中は 1 分ごとに送られます。サインイン中のアカウントが Horizon を使っていることを示す <em>Show me as Horizon</em> は既定で有効ですが、設定で切れます。</li>
+</ul>
+<p>ライセンスは MIT から LGPL-3.0-or-later に変わりました（変更前にマージされたコードは MIT でも使えます）。過去には、Iris のソースをもとに書かれたシェーダーのコードや、OpenJDK（GPL）から訳した計算処理が見つかり、削除して書き直しています。経緯は <code>THIRD_PARTY_NOTICES.md</code> にあります。</p>
+</section>
+
+<section id="build" aria-labelledby="build-title">
+<h2 class="sec-head" id="build-title">12 — ソースからビルドする</h2>
+<p>必要なものは Rust（stable、1.95 以降）、JDK 25、手元の Minecraft 26.3 と同じ版の <code>server.jar</code> です。照合テストには Python 3.11 以降も使います。Linux では <code>libasound2-dev</code> と <code>libudev-dev</code> を入れます。</p>
+<div class="ve-code-block"><pre><code>git clone https://github.com/horizon-rust/horizon &amp;&amp; cd horizon
+cargo run --release -p horizon-prepare -- --prepare --server-jar ~/Downloads/server.jar
+cargo run --release -p horizon-prepare -- sounds
+cargo run --release -p horizon-game -- --render-distance 12
+
+<span class="c"># リンクの速い開発用ビルド</span>
+cargo build --profile fast -p horizon-game
+<span class="c"># PR 前の確認（整形、clippy、変更したクレートのテスト）</span>
+python3 tools/pr_ready.py</code></pre></div>
+<p>貢献する場合は、Issue に <code>/claim</code> とコメントしてから着手します。バニラの挙動を移植する PR にはハーネスを付け、どのクラスとメソッドに従ったかを書きます。対象は 26.3 に固定されていて、新しい Minecraft への移行 PR は当面受け付けていません。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">13 — 注意点</h2>
+<ul>
+<li><strong>非公式：</strong>Mojang と Microsoft の承認は受けていません。Minecraft のコードと素材には EULA が適用されます。変換済みデータは手元だけで使い、コミットや配布をしないでください。</li>
+<li><strong>偽物に注意：</strong>公式と名乗る別ドメインやファイル共有サイトのインストーラは使わないでください。公式の入手先は playhorizon.dev（<code>dl.</code> のサブドメインを含む）と、GitHub の horizon-rust/horizon の Releases だけです。</li>
+<li><strong>ワールドは先にバックアップ：</strong>開発開始から 2 か月余りで、変更はマージから短時間で全員に届きます。大切なワールドはコピーで試すのが安全です。古い版のワールドは開くと 26.3 の形式に更新されます。</li>
+<li><strong>26.3 専用：</strong>ほかの版のサーバーへの参加は変換に頼ります。26.3 より新しいサーバーに入るには、間に Via 系のプロキシ（ViaProxy など）が必要です。26.2 のクライアントを受け入れる <code>accept_older_clients</code> は未完成で、まだ参加できません。</li>
+<li><strong>Java の Mod とプラグインは標準では動かない：</strong>Fabric、NeoForge、Paper の jar は、そのままでは読み込めません。Java Mod 用のブリッジは別途の任意ダウンロードで、ベータ段階です。必要な Mod の代わりがあるかを、移る前に確認します。</li>
+<li><strong>ネイティブ Mod は任意のコード：</strong>サンドボックスがなく、PC 内のファイルに自由に触れます。レジストリの審査は実行時の保護ではありません。</li>
+<li><strong>Mod は版に縛られる：</strong>ネイティブ Mod は特定のゲームビルドを指定し、WebAssembly Mod も通信形式が変わると拒否されます。Nightly の更新で作り直しが必要になることがあります。</li>
+<li><strong>オフラインサーバー：</strong><code>online_mode = false</code> では、接続できる人なら誰の名前でも名乗れます。LAN か tailnet の中だけで使います。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">14 — 公式資料と確認したソース</h2>
+<ul>
+<li><a href="https://github.com/horizon-rust/horizon">horizon-rust/horizon</a> — <code>README.md</code>、<code>AGENTS.md</code>、<code>CONTRIBUTING.md</code>、<code>launcher/README.md</code></li>
+<li>構成と品質：<code>docs/architecture.md</code>、<code>docs/layers.md</code>、<code>docs/server-levels.md</code>、<code>docs/parity-workflow.md</code>、<code>docs/port-ledger.md</code>、<code>docs/status.md</code></li>
+<li>導入と運用：<code>docs/native-client.md</code>、<code>docs/launcher-preparation.md</code>、<code>docs/hosting.md</code>、<code>docs/anticheat.md</code>、<code>docs/play-with-friends.md</code>、<code>docs/shaders.md</code>、<code>docs/agent-control.md</code></li>
+<li>Mod：<a href="https://github.com/horizon-rust/horizon/blob/main/docs/modding/src/introduction.md">The modding book</a>（<code>docs/modding/src/</code>）、<code>docs/modpacks.md</code>、<code>docs/mod-browser.md</code></li>
+<li>性能：<a href="https://github.com/horizon-rust/horizon/blob/main/docs/performance/server-benchmarks.md">サーバーの測定</a>、<a href="https://github.com/horizon-rust/horizon/blob/main/benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">クライアントの測定</a></li>
+<li>体制と安全性：<code>docs/how-horizon-is-built.md</code>、<code>docs/security.md</code>、<code>docs/release-flow.md</code>、<code>docs/telemetry.md</code></li>
+<li><a href="https://playhorizon.dev/docs/">playhorizon.dev のドキュメント</a>（プレイヤー向け）</li>
+</ul>
+<p class="source-note">確認日: 2026-12-15 · ソース: <a href="https://github.com/horizon-rust/horizon/tree/b43df2e939725e30fe567561ba130880914d4b8e">b43df2e9</a>（2026-12-15）。行数（<code>crates/</code>・<code>launcher/</code>・<code>xtask/</code> の <code>.rs</code>）とハーネス数（<code>tools/test_*_parity.py</code>）はこのコミットで数えた値です。ハーネス数の公式ドキュメントの記載は「691 本（2026 年 11 月）」です。原文は英語で、本ページの要約は日本語訳です。ビルドや実行はしておらず、ソースとドキュメントの記述にもとづきます。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
