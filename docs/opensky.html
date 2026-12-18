@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opensky — 声か文字でデスクトップを操作する、AI を選べるオープンソースのアプリ</title>
+  <meta name="description" content="saadkamal/opensky の解説。macOS・Windows・Linux で動く Electron 製のデスクトップエージェント。始め方、処理の流れ、AI が使える 14 のアクション、操作前の確認、停止と引き継ぎ、AI の選び方、外部に送信されるデータ、速度と費用、組み込みコマンド、CLI、OS ごとの状況、構成と開発、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Opensky — 声か文字でデスクトップを操作する、AI を選べるオープンソースのアプリ">
+  <meta property="og:description" content="saadkamal/opensky の解説。macOS・Windows・Linux で動く Electron 製のデスクトップエージェント。始め方、処理の流れ、AI が使える 14 のアクション、操作前の確認、停止と引き継ぎ、AI の選び方、外部に送信されるデータ、速度と費用、組み込みコマンド、CLI、OS ごとの状況、構成と開発、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/opensky.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Opensky — 声か文字でデスクトップを操作する、AI を選べるオープンソースのアプリ">
+  <meta name="twitter:description" content="saadkamal/opensky の解説。macOS・Windows・Linux で動く Electron 製のデスクトップエージェント。始め方、処理の流れ、AI が使える 14 のアクション、操作前の確認、停止と引き継ぎ、AI の選び方、外部に送信されるデータ、速度と費用、組み込みコマンド、CLI、OS ごとの状況、構成と開発、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Parkinsans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.5 0.12 232);
+      --chart-2: oklch(0.6 0.13 55);
+      --chart-3: oklch(0.38 0.1 232);
+      --chart-4: oklch(0.62 0.09 170);
+      --chart-5: oklch(0.55 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #17456b;
+      --font-body: 'Parkinsans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Geist Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.1 228);
+        --chart-2: oklch(0.8 0.11 75);
+        --chart-3: oklch(0.88 0.06 228);
+        --chart-4: oklch(0.8 0.08 170);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #b5dcf5;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.5 0.12 232 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.1 228 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap .nw { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    kbd { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; padding: 1px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
+    h2 code { font-size: 1em; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Opensky</div>
+<a href="#overview">概要</a>
+<a href="#start">始め方</a>
+<a href="#flow">処理の流れ</a>
+<a href="#actions">14 のアクション</a>
+<a href="#ask">操作前の確認</a>
+<a href="#stop">停止と引き継ぎ</a>
+<a href="#ai">AI の選び方</a>
+<a href="#data">送信されるデータ</a>
+<a href="#speed">速度と費用</a>
+<a href="#commands">組み込みコマンド</a>
+<a href="#cli">CLI</a>
+<a href="#platforms">OS ごとの状況</a>
+<a href="#dev">構成と開発</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Opensky</h1>
+<p class="subtitle">saadkamal/opensky · Electron ＋ プレーンな JavaScript（ビルド工程なし） · macOS・Windows・Linux · v0.9.1（2026-12-18） · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 声か文字で頼むと、アプリを開き、クリックし、入力するデスクトップアプリ</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">VOICE · SCREEN · YOUR AI · ASK FIRST · STOP</span>
+<p class="hero-title"><strong>決まった言い回しは手元だけで実行し、それ以外は選んだ AI に画面の写真と一緒に渡す。AI が返した手順は、実行前にまとめて検査する。</strong></p>
+<p>画面下の小さなバーに話しかけるか書き込むと、アプリを開く、ボタンを指し示す、クリック、スクロール、文字入力を代わりに行います。手伝わせる AI は、ChatGPT のアカウント、各社の API キー、自前のサーバー、手元で動くモデルから選べます。</p>
+<p>README は OpenAI Skydive のオープンソース代替を名乗っています。違いとして挙げているのは、声を手元で文字にすること、AI を自分で選べること、3 つの OS で動くことの 3 点です。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">14</div><div class="ve-kpi-card__label">AI が使えるアクションの数</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1〜8</div><div class="ve-kpi-card__label">AI が一度に返せる手順の数</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">24 秒</div><div class="ve-kpi-card__label">確認に答えがなければ「いいえ」</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">4 日</div><div class="ve-kpi-card__label">最初のコミットから v0.9.1 まで（505 コミット）</div></div>
+</div>
+<div class="ve-callout warn"><strong>実際に画面を操作するアプリです。</strong>AI が依頼を読み違えたり、ページに仕込まれた指示に従ったりすることがあります。個人情報の入ったウィンドウは閉じ、操作を見ながら使ってください。詳しくは<a href="#data">送信されるデータ</a>と<a href="#cautions">注意点</a>にまとめました。</div>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">02 — 始め方：インストールし、AI を選ばずに組み込みコマンドを試す</h2>
+<ol class="steps">
+<li><h3>ダウンロードする</h3>
+<p><a href="https://github.com/saadkamal/opensky/releases">Releases</a> から OS に合うものを入れます。Mac と Windows の配布物は署名済みで、Mac 版は Apple の公証も受けています。チェックサムは同じページの <code>SHA256SUMS</code> にあります。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>OS</th><th>配布形式</th><th>初回起動</th></tr></thead>
+<tbody>
+<tr><td>macOS（Apple silicon）</td><td>DMG・ZIP</td><td>DMG を開き、Opensky をアプリケーションへドラッグする</td></tr>
+<tr><td>Windows（x64）</td><td>Setup.exe・ZIP</td><td>Setup を実行する。ZIP は展開したフォルダごと置いて <code>Opensky.exe</code> を開く</td></tr>
+<tr><td>Linux（x64）</td><td>AppImage・tar.gz</td><td>先に<a href="https://github.com/saadkamal/opensky/blob/main/docs/linux.md">デスクトップ用ツール</a>を入れ、AppImage に実行権限を付ける</td></tr>
+</tbody></table></div></li>
+<li><h3>初回設定を進める</h3>
+<p>マイクを試し、AI を選び、OS の権限を許可し、短い依頼を 3 つ練習します。AI の選択肢は<a href="#ai">AI の選び方</a>にまとめました。</p></li>
+<li><h3>アカウントなしで試す</h3>
+<p>AI の選択で「Decide later」を押して設定を終えます。バーに <code>label Hello</code> と書いて Enter を押すと、画面にラベルが出ます。続けて <code>open downloads</code> でダウンロードフォルダが開きます。どちらも手元だけで動きます。</p></li>
+<li><h3>バーを呼び出して頼む</h3>
+<p><kbd>Ctrl + Space</kbd>（Mac は <kbd>⌃ Space</kbd>）か、メニューバーやトレイの「Ask Opensky」で開きます。開くと聞き取りを始めるので、そのまま話せます。書き始めると聞き取りは止まります。</p></li>
+</ol>
+<p>ソースから動かす場合は Node.js 24 と npm を使います。</p>
+<div class="ve-code-block"><pre><code>git clone https://github.com/saadkamal/opensky.git
+cd opensky
+node scripts/check-lockfile.js   <span class="c"># ロックファイルの取得元と SHA-512 を確認</span>
+npm ci --ignore-scripts          <span class="c"># インストールスクリプトは実行しない</span>
+npm start</code></pre></div>
+</section>
+
+<section id="flow" aria-labelledby="flow-title">
+<h2 class="sec-head" id="flow-title">03 — 処理の流れ：手元で済むものは手元で、残りを AI に渡す</h2>
+<p>PRODUCT.md はこの流れを「Opensky の中心」と呼んでいます。ほかの機能はこの流れの細部です。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 420" role="img" aria-labelledby="flow-svg-title">
+<title id="flow-svg-title">処理の流れ。声の依頼は手元で文字になる。組み込みコマンド、番号、ワークフローに一致すれば手元で実行し、何も送らない。一致しなければ、文字と画面の写真を AI に送る。AI は 1 から 8 の手順を返し、Opensky は最初の 1 手を実行する前に全部を検査する。損失がありうる手は人に確認する。対象が同じかを再確認して 1 回だけ実行し、変化した画面を見て次の判断に戻る。</title>
+<defs><marker id="arr-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="40" width="170" height="80" rx="8"/><text x="95" y="75" text-anchor="middle">声・文字</text><text x="95" y="98" text-anchor="middle" class="small">バーに話す／書く</text>
+<rect x="220" y="40" width="180" height="80" rx="8"/><text x="310" y="75" text-anchor="middle">手元で文字に</text><text x="310" y="98" text-anchor="middle" class="small">声のときだけ（Whisper）</text>
+<rect x="450" y="40" width="190" height="80" rx="8"/><text x="545" y="75" text-anchor="middle">組み込み照合</text><text x="545" y="98" text-anchor="middle" class="small">コマンド・番号・ワークフロー</text>
+<rect class="alt" x="700" y="40" width="250" height="80" rx="8"/><text x="825" y="75" text-anchor="middle">手元で実行</text><text x="825" y="98" text-anchor="middle" class="small">AI を呼ばず、何も送らない</text>
+<rect x="450" y="200" width="190" height="80" rx="8"/><text x="545" y="235" text-anchor="middle">選んだ AI</text><text x="545" y="258" text-anchor="middle" class="small">文字＋画面の写真</text>
+<rect class="fix" x="700" y="200" width="250" height="80" rx="8"/><text x="825" y="235" text-anchor="middle">全手順を先に検査</text><text x="825" y="258" text-anchor="middle" class="small">損失がありうる手は人に確認</text>
+<rect x="700" y="330" width="250" height="70" rx="8"/><text x="825" y="362" text-anchor="middle">対象を再確認して 1 回実行</text><text x="825" y="384" text-anchor="middle" class="small">変わっていたら実行しない</text>
+<path d="M180,80 L216,80" marker-end="url(#arr-o)"/>
+<path d="M400,80 L446,80" marker-end="url(#arr-o)"/>
+<path d="M640,80 L696,80" marker-end="url(#arr-o)"/><text x="668" y="70" text-anchor="middle" class="edge-label">一致</text>
+<path d="M545,120 L545,196" marker-end="url(#arr-o)"/><text x="555" y="164" class="edge-label">一致しない</text>
+<path d="M640,240 L696,240" marker-end="url(#arr-o)"/><text x="668" y="230" text-anchor="middle" class="edge-label">1〜8 手</text>
+<path d="M825,280 L825,326" marker-end="url(#arr-o)"/>
+<path class="back in" d="M700,365 L545,365 L545,284" marker-end="url(#arr-o)"/><text x="533" y="370" text-anchor="end" class="edge-label in">画面を見直して次の判断へ</text>
+</svg>
+<figcaption>PRODUCT.md の図をもとに作図。Gemini Live と OpenAI Realtime は AI が声を直接聞き、Gemini Live は聞いている間およそ 1 秒ごとに画面も受け取ります。検査・確認・停止は同じです。</figcaption>
+</figure>
+<p>PRODUCT.md の例では、「Sam に予算オーバーだと伝えて」と言うと、AI は「入力欄をクリック、文字を入力、Return を押す」と返します。チャットアプリの Return は送信なので、Opensky はそこで止まり、送る文面をそのまま見せます。「Allow」と言うと、同じウィンドウにいることを確かめてから Return を 1 回押し、画面を見直して結果を確認します。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>ルール</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>RUN-1</code></td><td>組み込みコマンド・番号・ワークフローは、AI に聞く前に判定する。AI は要らない</td></tr>
+<tr><td><code>RUN-2</code></td><td>AI が返せるのは一度に 1〜8 手。最初の 1 手の前に全部を検査し、1 つでも不正なら何も実行しない</td></tr>
+<tr><td><code>RUN-3</code></td><td>デスクトップを操作するタスクは同時に 1 つだけ</td></tr>
+<tr><td><code>RUN-4</code></td><td>画面の内容や AI の返答を、利用者からの指示として扱わない</td></tr>
+<tr><td><code>RUN-5</code></td><td>API キーか自前サーバーのときは、AI とのやり取りが 20 往復で一時停止する</td></tr>
+<tr><td><code>RUN-6</code></td><td>聞き取りをしていないときは、最後の依頼から 90 秒で AI との接続を閉じる</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="actions" aria-labelledby="actions-title">
+<h2 class="sec-head" id="actions-title">04 — 14 のアクション：AI が使える道具は <code>desktop</code> 1 つだけ</h2>
+<p>AI はシェルのコマンドを書いて実行させることはできません。使えるのは次の操作だけです。座標は画面の縦横それぞれ 0〜1000 で指定します。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>アクション</th><th>内容</th><th>制限</th></tr></thead>
+<tbody>
+<tr><td><code>open</code></td><td>アプリか、5 つのフォルダのどれかを開く</td><td><code>app/commands.js</code> の一覧にある名前だけ</td></tr>
+<tr><td><code>move</code></td><td>マウスを動かす（ホバーで開くメニュー用）</td><td>メイン画面の中だけ</td></tr>
+<tr><td><code>click</code> · <code>double_click</code> · <code>right_click</code></td><td>クリック</td><td>メイン画面の中だけ</td></tr>
+<tr><td><code>scroll</code></td><td>上下にスクロール</td><td>最大 3,000</td></tr>
+<tr><td><code>press</code></td><td>Command + C などのキー操作</td><td>決められたキーだけ</td></tr>
+<tr><td><code>type</code></td><td>文字を入力</td><td>5,000 文字まで</td></tr>
+<tr><td><code>label</code> · <code>box</code> · <code>line</code></td><td>画面上で指し示す</td><td>クリックはしない</td></tr>
+<tr><td><code>copy_region</code></td><td>画面の一部をクリップボードへ</td><td></td></tr>
+<tr><td><code>record</code></td><td>音なしで画面を録画</td><td>1〜15 秒</td></tr>
+<tr><td><code>wait</code></td><td>400 ミリ秒待つ</td><td></td></tr>
+</tbody></table></div>
+<p>AI は手順ごとに、その手が何を起こすか（支払い、削除、送信、移動、実行、同意、なし）も申告します。この申告で確認が増えることはあっても、減ることはありません。</p>
+</section>
+
+<section id="ask" aria-labelledby="ask-title">
+<h2 class="sec-head" id="ask-title">05 — 操作前の確認：損失が出る手の前でだけ止まる</h2>
+<p>すべてのクリックで確認を出すと、人は読まずに許可するようになります。そのため既定の「Only when it matters」では、取り返しのつかない手の前でだけ確認します。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>これからやること</th><th>確認するか</th><th>声の「Allow」で許可できるか</th></tr></thead>
+<tbody>
+<tr><td>開く・スクロール・読む・指し示す</td><td>しない</td><td></td></tr>
+<tr><td>途中のクリックと入力</td><td>しない</td><td></td></tr>
+<tr><td>送信・投稿・共有、移動・名前の変更、録画、インストール・規約への同意</td><td>する</td><td>できる</td></tr>
+<tr><td><strong>支払い・注文・予約、削除、コマンドの実行</strong></td><td>する</td><td>できない（クリックかキー操作）</td></tr>
+<tr><td><strong>Opensky が読めないものへのクリック</strong></td><td>する（AI が無害と申告した場合を除く）</td><td>できない（クリックかキー操作）</td></tr>
+</tbody></table></div>
+<p>判断は手元で行います。材料は、ボタンやリンクの名前（15 言語）、前面のアプリ、押すキーです。たとえば Return はターミナルではコマンドの実行、チャットアプリでは送信として扱います。ボタン名が読めない、前面のアプリがわからない、AI から申告がない、のいずれかなら確認します。</p>
+<p>声で許可できない手があるのは、再生中の動画や近くの人も「Allow」と言えるからです。そうした手には、クリックか <kbd>⌘ ⇧ Return</kbd>（<kbd>Ctrl Shift Enter</kbd>）が必要です。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>ルール</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>ASK-1</code></td><td>許可できるのは人だけ。時間切れ、AI の返答、ページの内容では許可にならない</td></tr>
+<tr><td><code>ASK-2</code></td><td>24 秒以内に答えがなければ「いいえ」</td></tr>
+<tr><td><code>ASK-3</code></td><td>1 回の「Allow」で許可されるのは 1 手だけ</td></tr>
+<tr><td><code>ASK-4</code></td><td>確認には、ボタン、アプリ、入力する文字そのもの（見えない文字も可視化）を出す。AI による計画の説明は出さない</td></tr>
+<tr><td><code>ASK-9</code></td><td>確認が出てから 400 ミリ秒以内のクリックは無視する。長い文は最後までスクロールしないと許可できない</td></tr>
+<tr><td><code>ASK-10</code></td><td>許可のあとにアプリと対象をもう一度確かめ、変わっていたら実行しない</td></tr>
+<tr><td><code>ASK-11</code></td><td>番号によるクリックと、ワークフローの重要な手は「Never」にしても確認する</td></tr>
+</tbody></table></div>
+<p>設定は「Settings → Ask before」で変えられます。「Every click and keystroke」はほぼすべての手の前で確認し、「Never」は確認を出しません。別の AI に切り替えると、「Never」は「Only when it matters」に戻ります。</p>
+</section>
+
+<section id="stop" aria-labelledby="stop-title">
+<h2 class="sec-head" id="stop-title">06 — 停止と引き継ぎ：Stop は、作業もマイクも共有も止める</h2>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>利用者の操作</th><th>Opensky の動き</th></tr></thead>
+<tbody>
+<tr><td>Stop を押す、または <kbd>Esc</kbd></td><td>タスク、マイク、画面共有をすべて止める</td></tr>
+<tr><td>1 秒以内にもう一度 <kbd>Esc</kbd></td><td>バーを隠す</td></tr>
+<tr><td>文字を打ち始める、バーを開く</td><td>一時停止する。「Carry on」で続ける</td></tr>
+<tr><td>マウスを動かす</td><td>Mac と Windows では何もしない（Opensky は自分専用の青いポインターで動く）。Linux では一時停止する</td></tr>
+<tr><td>メニューバーかトレイで Stop</td><td>バーが隠れていても Stop と同じ</td></tr>
+<tr><td><code>opensky --stop</code> を実行</td><td>Stop と同じ。Hyprland など <kbd>Esc</kbd> を使えない環境のショートカット用</td></tr>
+</tbody></table></div>
+<p>止まる仕組みは <code>app/main.js</code> の <code>epoch</code> という数です。Stop と新しい依頼のたびに 1 増えます。時間のかかる処理は開始時の値を覚えておき、何かする直前に今の値と比べます。値が違えば、その処理は古いものとしてそこで終わります。遅れて届いた AI の返答が、止めた作業を再開させることはありません（<code>STOP-3</code>）。</p>
+<div class="ve-callout"><strong>すでにアプリに届いたクリックや入力は、Stop では取り消せません</strong>（<code>STOP-4</code>）。「Carry on」は、作業の一部が済んでいる可能性があるため、まず画面を見直してから続けます（<code>STOP-5</code>）。</div>
+</section>
+
+<section id="ai" aria-labelledby="ai-title">
+<h2 class="sec-head" id="ai-title">07 — AI の選び方：アカウント、手元のモデル、API キー、自前のサーバー</h2>
+<p>初回設定か、あとから「Settings → Your AI」で選びます。新しい AI がつながるまで、今の AI はそのまま使えます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>設定での選択肢</th><th>しくみ</th><th>必要なもの</th></tr></thead>
+<tbody>
+<tr><td>Use ChatGPT</td><td>手元の Codex を経由して ChatGPT に送る。Mac と Windows では声を手元で文字にし、簡単な移動は手元で済ませる。それ以外は文字と画面の写真を送る</td><td>ChatGPT のアカウント。Mac と Windows では、Codex がなければ Opensky が固定バージョンを取得する。Linux は Codex を自分で入れる。利用は契約プランの枠から引かれる</td></tr>
+<tr><td>Keep it on this Mac ／ this PC</td><td>Qwen3-VL 2B と音声認識の両方が手元で動く</td><td>1.9 GB のダウンロード 1 回。Mac と Windows のみ</td></tr>
+<tr><td>API キー · OpenAI</td><td>文字と画面の写真を送る。保存しない指定付き。最初のモデルは <code>gpt-6.1-terra</code>。Live では <code>gpt-realtime-2.1</code></td><td>OpenAI の API キー（ChatGPT とは別料金）</td></tr>
+<tr><td>API キー · Google</td><td>最初は Gemini 4 Live（声と画面を話している間ずっと送る）。Live を切ると <code>gemini-4-neon</code> に都度送る</td><td>Google Gemini の API キー</td></tr>
+<tr><td>API キー · OpenRouter ／ Vercel AI Gateway ／ DeepSeek ／ TrustedRouter</td><td>文字と画面の写真を都度送る</td><td>各サービスのキー。貼り付けたキーの発行元は Opensky が判別する</td></tr>
+<tr><td>Connect your own server</td><td>指定したアドレスにだけ送る。Ollama、MonstarX Studio、LM Studio、vLLM、Azure OpenAI など OpenAI 互換 API なら使える</td><td>アドレスと、画像とツール呼び出しに対応したモデル</td></tr>
+</tbody></table></div>
+<p>キーは保存前に、発行元のサービスへ 1 回問い合わせて確かめます。保存したキーは Electron の <code>safeStorage</code> で暗号化します。Linux で使える保存先が <code>basic_text</code> しかない場合は保存しません。キーは環境変数（<code>OPENAI_API_KEY</code>、<code>GEMINI_API_KEY</code> など）でも渡せます。</p>
+<p>自前サーバーの場合、接続時にモデル一覧を取得し、最大 4 つのモデルに 2 色だけの小さな画像を送って、画像を扱えるかを確かめます。リモートのサーバーには HTTPS が必要です。HTTP は localhost と、0.9.0 以降はプライベートネットワークのアドレスでも使えますが、警告が出ます。</p>
+</section>
+
+<section id="data" aria-labelledby="data-title">
+<h2 class="sec-head" id="data-title">08 — 送信されるデータ：誰が声と画面を受け取るかは接続先で決まる</h2>
+<p>「Settings → Voice」に、今の接続で誰が声を聞くかが表示されます。話す前にここを確認するよう README は勧めています。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>接続</th><th>声</th><th>画面と文字</th></tr></thead>
+<tbody>
+<tr><td>組み込みコマンド</td><td>手元</td><td>送らない。<code>screenshot</code> はクリップボードを上書きし、録画は手元のファイルになる</td></tr>
+<tr><td>手元のモデル（Keep it on this Mac ／ PC）</td><td>手元</td><td>送らない。最初のモデル取得で Hugging Face に IP アドレスが伝わる</td></tr>
+<tr><td>ChatGPT（Codex 経由）</td><td>「Turn speech into text on this computer」が有効なら手元。Mac と Windows は既定で有効、Linux は既定で無効で、無効のときは音声クリップを送る</td><td>依頼と、選んだ画面の写真</td></tr>
+<tr><td>OpenAI ／ Google（Live なし）／ DeepSeek ／ Vercel ／ TrustedRouter ／ 自前サーバー</td><td>手元（Whisper）</td><td>文字、直近の会話、ツールの結果、現在の画面の写真。Google の無料枠は、送った内容が製品改善に使われうる</td></tr>
+<tr><td>OpenRouter</td><td>Mac と Windows は手元。Linux では、モデルが音声を扱えれば音声クリップを送る</td><td>OpenRouter と転送先の提供元が受け取る</td></tr>
+<tr><td>Gemini Live</td><td>聞いている間ずっと送る（黙っていても）</td><td>メイン画面を最大で毎秒 1 枚。OpenRouter 経由なら OpenRouter と Google の両方が受け取る</td></tr>
+<tr><td>OpenAI Realtime</td><td>聞いている間ずっと送る</td><td>依頼と、選んだ画面の写真</td></tr>
+</tbody></table></div>
+<p>手元で声を文字にする処理が失敗した場合、声の入力は止まります。代わりに別の送信先へ音声を送ることはしません。手元のモデルから別のクラウドの AI へ自動で切り替えることもありません。</p>
+<p>ほかに外へ出るのは更新の確認です。起動直後と 24 時間ごとに GitHub の公開リリースを確認し、GitHub には IP アドレスが伝わります。最初の確認の前に、止めるかどうかを選ぶ通知がバーに出ます。</p>
+</section>
+
+<section id="speed" aria-labelledby="speed-title">
+<h2 class="sec-head" id="speed-title">09 — 速度と費用：作者の計測値と見積もり</h2>
+<p>以下の数値は README にある作者の計測です。この資料では再計測していません。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>やりたいこと</th><th>作者の構成</th><th class="r">計測値</th></tr></thead>
+<tbody>
+<tr><td>声で「scroll down」</td><td>ChatGPT ＋ 手元の Whisper（M3 Max、合成音声、20 回）</td><td class="r">266 ms（範囲 262〜271 ms）</td></tr>
+<tr><td>画面共有しながら話す</td><td>Gemini 4 Live（Google AI Studio）</td><td class="r">話し終わりから操作要求まで 1.31 s</td></tr>
+<tr><td>画面写真からボタンを指す</td><td>Qwen3-VL 2B（Ollama、7 個中 7 個成功）</td><td class="r">中央値 1.14 s</td></tr>
+<tr><td><code>label</code> の表示</td><td>Apple silicon の Mac、20 回</td><td class="r">中央値 7.7 ms</td></tr>
+</tbody></table></div>
+<p>3 つは測っているものが違います。scroll は話し終わりから画面のピクセルが変わるまでで、モデルも画面写真も使っていません。作者は、OpenAI の Skydive の速度テストとは条件が違うため、どちらが速いかは言えないと書いています。</p>
+<p>費用は、1 時間に 6 秒の音声コマンドを 30 回、各回 1 操作と追加の 1 往復という前提の見積もりです（USD）。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>接続</th><th class="r">1 時間</th><th class="r">8 時間</th></tr></thead>
+<tbody>
+<tr><td>DeepSeek · V4.1 Flash（オフピーク）</td><td class="r">$0.02</td><td class="r">$0.20</td></tr>
+<tr><td>OpenAI · GPT-Realtime-2.1 mini</td><td class="r">$0.22</td><td class="r">$1.76</td></tr>
+<tr><td>OpenRouter · Gemini 4 Neon</td><td class="r">$0.55</td><td class="r">$4.41</td></tr>
+<tr><td>Gemini Live · 1 時間に 10 分共有</td><td class="r">$0.63</td><td class="r">$5.04</td></tr>
+<tr><td>OpenAI · GPT-Realtime-2.1</td><td class="r">$1.33</td><td class="r">$10.61</td></tr>
+<tr><td>Gemini Live · 1 時間ずっと共有</td><td class="r">$3.08</td><td class="r">$24.63</td></tr>
+</tbody></table></div>
+<p>組み込みコマンドと手元のモデルには API 料金がかかりません。ChatGPT は契約プランの枠を使います。</p>
+</section>
+
+<section id="commands" aria-labelledby="commands-title">
+<h2 class="sec-head" id="commands-title">10 — 組み込みコマンド：1 行ずつ打てば AI を通らない</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>入力</th><th>動き</th></tr></thead>
+<tbody>
+<tr><td><code>open calculator</code> · <code>open files</code> · <code>open browser</code></td><td>アプリを開く（使えるアプリはデスクトップ環境による）</td></tr>
+<tr><td><code>scroll down</code> · <code>scroll up 400</code></td><td>ポインターの下をスクロール</td></tr>
+<tr><td><code>click</code></td><td>ポインターの位置をクリック</td></tr>
+<tr><td><code>type Hello</code></td><td>前面のアプリに <code>Hello</code> を入力</td></tr>
+<tr><td><code>press primary+a</code></td><td>Mac では Command+A、Windows と Linux では Ctrl+A</td></tr>
+<tr><td><code>label Look here</code></td><td>画面に一時的なラベルを出す</td></tr>
+<tr><td><code>screenshot</code></td><td>画面をクリップボードにコピー（中身は上書き）</td></tr>
+<tr><td><code>record 3</code></td><td>音なしの WebM を「ムービー」か「ビデオ」に保存（1〜15 秒）</td></tr>
+</tbody></table></div>
+<p><code>scroll down a bit</code> のあと 15 秒以内に <code>a little more</code> と続けると、追加でスクロールします。声を手元で文字にしている場合は、同じコマンドを声でも使えます。英語では「Hey Opensky」「Can you」「please」を付けても認識します。スペイン語の <code>Desplázate hacia abajo</code> や中国語の <code>向下滚动</code> も、Automatic 設定なら手元でスクロールします。</p>
+<h3>番号で選ぶ</h3>
+<p>Mac、Windows、X11 では <code>show numbers</code> で前面ウィンドウの操作部品に番号が付きます。<code>click 2</code> と打つと、画面のプレビュー付きで確認が出ます。番号の一覧は手元に最大 20 秒保持し、クリックすると破棄します。</p>
+<h3>ワークフローを保存する</h3>
+<p>毎日同じ手順を繰り返すなら、組み込みコマンドの並びを名前付きで保存して呼び出せます。保存内容はアプリのデータフォルダに平文で残るため、秘密の値は保存せず、実行時に入力します。</p>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<h2 class="sec-head" id="cli-title">11 — CLI：バーを使わずにターミナルから頼む</h2>
+<p><code>opensky-cli</code> は、端末やスクリプトから依頼を 1 件実行します。今のところソースから動かします。</p>
+<div class="ve-code-block"><pre><code>npm run cli -- "open the downloads folder"</code></pre></div>
+<ul>
+<li>アプリと同じコマンドと同じ検査を使います（<code>CLI-1</code>）。</li>
+<li>確認は端末に出て、毎回新しい 4 桁のコードの入力を求めます。<code>yes</code> をパイプで流しても許可になりません（<code>CLI-2</code>）。</li>
+<li>確認を出せない、または前面のウィンドウがわからない環境では何もしません（<code>CLI-3</code>）。</li>
+<li>キーは環境変数から読みます。アプリに保存したキーは読みません（<code>CLI-4</code>）。</li>
+</ul>
+<p>声、録画、番号、ワークフローはまだ使えません。Mac と Windows では AI による文字入力が動かず、Windows では確認が必要な操作全般が動きません。</p>
+</section>
+
+<section id="platforms" aria-labelledby="platforms-title">
+<h2 class="sec-head" id="platforms-title">12 — OS ごとの状況：Linux は機能が限られる</h2>
+<p>PRODUCT.md の一覧から、差が出る項目を抜き出しました。○ は実装済み、△ は実装済みだが制限があるか実機確認が足りないもの、－ は未対応です。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>機能</th><th>Mac</th><th>Windows</th><th>Linux</th><th>補足</th></tr></thead>
+<tbody>
+<tr><td>初回設定</td><td>○</td><td>△</td><td>△</td><td>0.9 の見た目は実機の Windows と Linux で未確認</td></tr>
+<tr><td>手元のモデル</td><td>○</td><td>△</td><td>－</td><td>GPU のない PC では未計測。Linux は自前サーバーで代替</td></tr>
+<tr><td>同梱の音声認識</td><td>○</td><td>△</td><td>－</td><td>Linux は Whisper を自分で入れる</td></tr>
+<tr><td>専用ポインター</td><td>○</td><td>○</td><td>－</td><td>Linux は本物のポインターを動かす</td></tr>
+<tr><td>番号で選ぶ</td><td>○</td><td>○</td><td>△</td><td>X11 かつ標準の表示倍率のみ</td></tr>
+<tr><td>自動更新</td><td>○</td><td>○</td><td>△</td><td>Windows の ZIP と Linux の tar.gz は対象外</td></tr>
+<tr><td>CLI</td><td>△</td><td>△</td><td>△</td><td>ソースから実行、文字のみ</td></tr>
+</tbody></table></div>
+<p>Linux では環境ごとの手順があります。Omarchy（Hyprland）はバーを浮かせ、停止用のショートカットを割り当てます。GNOME の Wayland ではデスクトップポータルを使い、GNOME の許可ダイアログを承認します。niri と Sway は実験的な対応で、<code>scroll</code>、<code>screenshot</code>、<code>open</code>、<code>label</code> の 4 つだけが使え、キーボード操作、声、AI への依頼は無効です。</p>
+<p>どの OS でも、対象はメイン画面 1 つだけです。</p>
+</section>
+
+<section id="dev" aria-labelledby="dev-title">
+<h2 class="sec-head" id="dev-title">13 — 構成と開発：判断と実行はメインプロセスに集める</h2>
+<p>Electron のメインプロセスが判断と操作を受け持ち、ウィンドウ（バー、確認、オーバーレイ、初回設定、メニュー）は表示と入力の報告だけをします。確認のウィンドウはバーと分けてあり、バーが自分の操作を許可することはできません。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>役割</th><th>主なファイル（<code>app/</code> 以下）</th></tr></thead>
+<tbody>
+<tr><td>全体の制御</td><td><code>main.js</code></td></tr>
+<tr><td>依頼の解釈</td><td><code>commands.js</code>、<code>shortcuts.js</code>、<code>phrases.json</code>、<code>languages.js</code>、<code>workflows.js</code></td></tr>
+<tr><td>検査・確認・番号</td><td><code>controls/</code>（<code>cost.js</code> が確認の要否、<code>question.js</code> が文面、<code>answer.js</code> が「Allow」の聞き取り）</td></tr>
+<tr><td>マウス・キーボード・画面</td><td><code>native.js</code>、<code>pointer.js</code>、<code>input-guard.js</code>、<code>linux.js</code>、<code>gnome.js</code>、<code>wayland.js</code></td></tr>
+<tr><td>声</td><td><code>audio.js</code>、<code>speech.js</code>、<code>whisper.js</code>、<code>local-services.js</code></td></tr>
+<tr><td>AI との接続</td><td><code>codex.js</code>、<code>chat-completions.js</code>、<code>openai.js</code>、<code>openrouter.js</code>、<code>vercel.js</code>、<code>deepseek.js</code>、<code>gemini.js</code>、<code>realtime.js</code>、<code>local-vision.js</code></td></tr>
+<tr><td>CLI</td><td><code>headless/</code></td></tr>
+</tbody></table></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>コマンド</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>npm run check</code></td><td>Prettier の確認と、疑似デスクトップ・疑似 AI を使ったオフラインのテスト（<code>node:test</code>）</td></tr>
+<tr><td><code>npm run smoke</code></td><td>疑似画面で実際の Opensky のウィンドウを開く。AI には接続しない</td></tr>
+<tr><td><code>npm run audit:deps</code></td><td>依存パッケージの既知の脆弱性とレジストリ署名を確認</td></tr>
+<tr><td><code>npm run pack</code></td><td>別のアプリ ID の「Opensky Dev」としてビルド（リリース版の macOS 権限と衝突しない）</td></tr>
+</tbody></table></div>
+<p>プルリクエストごとに、CI が Mac、Windows、Linux でこれらを実行します。見た目の変更は DESIGN.md と <code>design/</code> の画面一覧に合わせ、試作を <code>design/prototype.html</code> で先に描く決まりです。PRODUCT.md は機能ごとに <code>ASK-3</code> のような名前付きのルールを持ち、変更時はそのルールを保つことが求められます。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">14 — 注意点</h2>
+<ul>
+<li><strong>確認は見落としうる。</strong>ページが危険なボタンに無害な名前を付けたり、Opensky が読めない形で描いたりできます。SECURITY.md は、重要な作業では「Every click and keystroke」を使うよう勧めています。</li>
+<li><strong>Live は黙っていても共有が続く。</strong>Gemini Live と OpenAI Realtime を使っている間は、通知や周りの声もセッションに入りえます。Live は自動では始まりません。</li>
+<li><strong>Stop は届いた操作を戻さない。</strong>止めた時点までのクリックや入力は残ります。</li>
+<li><strong>「Share button names」は既定で無効。</strong>有効にすると最大 48 個の部品名を AI に送ります。スクリーンリーダー用の名前には、画面に見えない文字が含まれることがあります。</li>
+<li><strong>カスタム指示、接続設定、ワークフローは平文で保存される。</strong>秘密の値は入れないでください。</li>
+<li><strong>Linux の自動更新は、同じ GitHub リリースのダイジェストに頼る。</strong>リリース用アカウントが乗っ取られた場合は、この確認だけでは防げないと SECURITY.md に書かれています。</li>
+<li><strong>開発は始まったばかり。</strong>最初のコミットは 2026-12-15 で、4 日で v0.3.0 から v0.9.1 まで出ています。作者は 2026-12-31 まで新機能を止めて不具合修正に集中すると表明しており（ANNOUNCEMENT.md）、新機能の提案はプルリクエストではなく issue で出すよう求めています。</li>
+<li><strong>モデル名と計測値は作者の記載どおり。</strong>この資料では、アプリの実行、計測の再現、各社の料金の確認をしていません。</li>
+</ul>
+<p>同じく Skydive の代替を名乗るプロジェクトとして、<a href="freefall.html">Freefall</a> の解説もあります。Freefall は macOS が中心で、Opensky は 3 つの OS 向けの配布物を出しています。</p>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">出典</h2>
+<ul>
+<li><a href="https://github.com/saadkamal/opensky">saadkamal/opensky</a> の README.md、PRODUCT.md、SECURITY.md、ROADMAP.md、ANNOUNCEMENT.md、AGENTS.md</li>
+<li><code>docs/commands.md</code>、<code>docs/cli.md</code>、<code>docs/linux.md</code>、<code>docs/local.md</code></li>
+<li><code>app/commands.js</code>（手順数の上限 <code>maxSteps = 8</code>）、<code>app/controls/review.js</code>（確認の待ち時間 24000 ms）、<code>app/main.js</code>（<code>epoch</code>）、<code>package.json</code></li>
+<li><a href="https://saadkamal.github.io/opensky/">公式サイト</a></li>
+</ul>
+<p class="source-note">確認日 2026-12-18、コミット <a href="https://github.com/saadkamal/opensky/commit/e94a0f1">e94a0f1</a>（v0.9.1 時点）。ソースと文書を読んでまとめたもので、アプリの実行や性能の再計測はしていない。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
