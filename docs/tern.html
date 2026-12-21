@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tern — セッションが残り、アプリとエージェントをシェルの横に並べる Rust 製ネイティブ端末</title>
+  <meta name="description" content="stencil-hq/tern の解説。Web ビューを使わず Rust 製の UI スタックで描画するマルチプレクシング端末。セッションデーモンとクラッシュ復元、リモートホスト・スマホ・ブラウザからの接続、13 種のブロック、エージェント、Tern Surface Protocol とコマンドレンズ、Luau プラグインと 4 つの SDK、tern コマンド、UI スタック StencilKit、ベンチマーク、ビルド方法、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Tern — セッションが残り、アプリとエージェントをシェルの横に並べる Rust 製ネイティブ端末">
+  <meta property="og:description" content="stencil-hq/tern の解説。Web ビューを使わず Rust 製の UI スタックで描画するマルチプレクシング端末。セッションデーモンとクラッシュ復元、リモートホスト・スマホ・ブラウザからの接続、13 種のブロック、エージェント、Tern Surface Protocol とコマンドレンズ、Luau プラグインと 4 つの SDK、tern コマンド、UI スタック StencilKit、ベンチマーク、ビルド方法、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/tern.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Tern — セッションが残り、アプリとエージェントをシェルの横に並べる Rust 製ネイティブ端末">
+  <meta name="twitter:description" content="stencil-hq/tern の解説。Web ビューを使わず Rust 製の UI スタックで描画するマルチプレクシング端末。セッションデーモンとクラッシュ復元、リモートホスト・スマホ・ブラウザからの接続、13 種のブロック、エージェント、Tern Surface Protocol とコマンドレンズ、Luau プラグインと 4 つの SDK、tern コマンド、UI スタック StencilKit、ベンチマーク、ビルド方法、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.5 0.1 176);
+      --chart-2: oklch(0.6 0.14 78);
+      --chart-3: oklch(0.36 0.08 176);
+      --chart-4: oklch(0.55 0.1 130);
+      --chart-5: oklch(0.55 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #124f48;
+      --font-body: 'Schibsted Grotesk', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Martian Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.11 178);
+        --chart-2: oklch(0.8 0.12 80);
+        --chart-3: oklch(0.88 0.07 178);
+        --chart-4: oklch(0.8 0.1 130);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #aee8dd;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.5 0.1 176 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.11 178 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 52rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.78rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.3rem, 2.6vw, 1.95rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .7rem; letter-spacing: .08em; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 11px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap .nw { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .tier { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; margin: 1rem 0; }
+    .tier > li { margin: 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: .875rem; }
+    .tier > li strong { display: block; font-size: .95rem; margin-bottom: .2rem; }
+    kbd { font-family: var(--font-mono); font-size: 0.75rem; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; padding: 1px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
+    h2 code { font-size: 1em; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Tern</div>
+<a href="#overview">概要</a>
+<a href="#start">始め方</a>
+<a href="#sessions">セッションとデーモン</a>
+<a href="#remote">リモート・スマホ・ブラウザ</a>
+<a href="#blocks">13 種のブロック</a>
+<a href="#agents">エージェント</a>
+<a href="#surface">Surface Protocol とレンズ</a>
+<a href="#core">端末コアとシェル統合</a>
+<a href="#plugins">プラグインと SDK</a>
+<a href="#cli">tern コマンド</a>
+<a href="#kit">StencilKit</a>
+<a href="#bench">ベンチマーク</a>
+<a href="#build">ビルドと構成</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Tern</h1>
+<p class="subtitle">stencil-hq/tern（Stencil Labs） · Rust（nightly-2026-12-13 固定） · macOS・Windows・Linux・iPhone・iPad・Android・ブラウザ · CHANGELOG 最新節 1.0.1 · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — Web ビューを使わず、端末・アプリ・エージェントを 1 つのネイティブウィンドウに並べる</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">DAEMON · BLOCKS · AGENTS · SURFACE PROTOCOL · PLUGINS · STENCILKIT</span>
+<p class="hero-title"><strong>プログラムはウィンドウではなく常駐デーモンが持つ。ウィンドウは、画面・スマホ・ブラウザのどれからでも同じセッションにつなぐ。</strong></p>
+<p>Tern はマルチプレクシング端末です。画面の描画は、Stencil が自作した UI スタック（保持型 DOM、CSS エンジン、文字組み、GPU レンダラー）が行い、Electron や Chromium は入っていません。システムの Web エンジンを使うのは、ブラウザブロックとエージェントが開くページのように、中身が Web ページのときだけです。</p>
+<p>端末のほかに、git クライアント、コードエディタ、ブラウザ、Jupyter ノートブック、SQLite とデータファイルの閲覧、Markdown のかんばん、ホワイトボード、タスクマネージャー、画面共有、エージェントのチャットが「ブロック」として並びます。どのブロックも端末のペインと同じように、分割・タブ化・フロート・退避ができます。</p>
+<p>作っているのは、coding agent の omp（<a href="https://omp.sh">omp.sh</a>）と同じ Stencil Labs です。ユーザーガイドは、omp を「Tern が前提に作られているエージェント」と説明しています。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">7</div><div class="ve-kpi-card__label">対応プラットフォーム（macOS・Windows・Linux・iPhone・iPad・Android・ブラウザ）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">13</div><div class="ve-kpi-card__label">組み込みブロックの種類</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">73</div><div class="ve-kpi-card__label">コマンドレンズ（出力を表やツリーに変える表示）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">43</div><div class="ve-kpi-card__label">画面の表示言語（再起動なしで切替）</div></div>
+</div>
+<div class="ve-callout warn"><strong>数字と性能の主張は、リポジトリの README と FEATURES.md の記載どおりです。</strong>この資料では Tern を実行しておらず、ベンチマークも再計測していません。プラグインには権限の仕組みがなく、リモート接続は Stencil のリレーを経由することがあります。詳しくは<a href="#plugins">プラグインと SDK</a>と<a href="#cautions">注意点</a>にまとめました。</div>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">02 — 始め方：1 行のインストーラで入れ、アカウントなしで使い始める</h2>
+<ol class="steps">
+<li><h3>インストールする</h3>
+<p>インストーラはリリースの署名付きマニフェストと照合してから配置します。以後の更新は Tern が自分で行います。</p>
+<div class="ve-code-block"><pre><code><span class="c"># macOS・Linux</span>
+curl -fsSL https://stencil.so/tern.sh | sh
+
+<span class="c"># Windows（PowerShell）</span>
+irm https://stencil.so/tern.ps1 | iex</code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>OS</th><th>入る場所</th><th>補足</th></tr></thead>
+<tbody>
+<tr><td>macOS</td><td><code>/Applications</code> の <code>Tern.app</code>（書けなければ <code>~/Applications</code>）</td><td>Apple silicon と Intel。DMG は <a href="https://build.stencil.so/tern">build.stencil.so/tern</a> にある</td></tr>
+<tr><td>Linux</td><td><code>~/.local/share/tern/build</code>。<code>tern</code> コマンドは <code>~/.local/bin</code> にリンクされる</td><td>x86-64 と ARM64、Wayland と X11。ブラウザブロックには WPE WebKit か WebKitGTK 4.1 が要る（任意）</td></tr>
+<tr><td>Windows</td><td><code>%LOCALAPPDATA%\Programs\Tern</code>（自分のアカウント専用）</td><td>x86-64 と ARM64。インストーラと <code>tern.exe</code> は Stencil Labs, Inc. が署名</td></tr>
+<tr><td>iPhone・iPad・Android</td><td>各ストアのアプリ</td><td>自分のコンピュータのセッションを操作するクライアント</td></tr>
+</tbody></table></div>
+<p>版を指定する場合は <code>sh -s -- --version 0.9.60</code>、削除は <code>sh -s -- --uninstall</code> です。設定とセッションは削除後も残ります。</p></li>
+<li><h3>最初の起動</h3>
+<p>ログインシェルが動くシェルブロックが 1 つ開きます。設定は要りません。シェル統合は自分の起動ファイルのあとに自動で読み込まれ、プロンプト、コマンドの終了状態、ディレクトリ、タイトルが Tern に伝わります。macOS では一度だけ「Set up macOS permissions」を実行し、ローカルネットワークとフォルダへのアクセスを許可します。</p></li>
+<li><h3>サインインは任意</h3>
+<p>アカウントなしで動き、更新もできます。「Sign in to Stencil」を使うと Stencil Cloud が加わります。</p></li>
+<li><h3>更新と巻き戻し</h3>
+<p>「Update automatically」が有効なら 1 時間ごとに確認し、ダウンロードした版は終了時に入ります。macOS と Linux では、更新してもプログラムは動き続けます。新しい版の調子が悪いときは「Go back to &lt;version&gt;」で前の版に戻れます。戻したあとは、その版を飛ばして次の新しい版を入れます。</p></li>
+</ol>
+</section>
+
+<section id="sessions" aria-labelledby="sessions-title">
+<h2 class="sec-head" id="sessions-title">03 — セッションとデーモン：ウィンドウを閉じても、再起動しても作業が戻る</h2>
+<p>1 つのウィンドウがセッションを持ち、セッションがタブを持ち、タブが分割されたブロックを持ちます。セッションは tmux のセッションに近い名前付きの束です。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 400" role="img" aria-labelledby="daemon-svg-title">
+<title id="daemon-svg-title">セッションデーモンの構成。デスクトップのウィンドウは Unix ソケットか名前付きパイプで、スマホは QUIC で、ブラウザのタブは tern web serve を介して、ユーザーごとに 1 つのセッションデーモンにつながる。デーモンがシェルとエージェントのペインを持ち、各ペインの画面・ディレクトリ・引数を状態ファイルに保存する。クラッシュや再起動のあとは状態ファイルから各ペインを復元する。</title>
+<defs><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="30" width="230" height="80" rx="8"/><text x="125" y="65" text-anchor="middle">デスクトップのウィンドウ</text><text x="125" y="88" text-anchor="middle" class="small">Unix ソケット／名前付きパイプ</text>
+<rect x="10" y="160" width="230" height="80" rx="8"/><text x="125" y="195" text-anchor="middle">iPhone・iPad・Android</text><text x="125" y="218" text-anchor="middle" class="small">QUIC（UDP 8376 かリレー）</text>
+<rect x="10" y="290" width="230" height="80" rx="8"/><text x="125" y="325" text-anchor="middle">ブラウザのタブ</text><text x="125" y="348" text-anchor="middle" class="small">tern web serve · WebGPU</text>
+<rect class="fix" x="360" y="110" width="250" height="180" rx="8"/><text x="485" y="165" text-anchor="middle">セッションデーモン</text><text x="485" y="190" text-anchor="middle" class="small">ユーザーごとに 1 つ</text><text x="485" y="212" text-anchor="middle" class="small">ペインごとに正本の画面を持つ</text><text x="485" y="234" text-anchor="middle" class="small">スクロールバックは圧縮して保持</text>
+<rect x="730" y="40" width="220" height="70" rx="8"/><text x="840" y="70" text-anchor="middle">シェル（PTY）</text><text x="840" y="92" text-anchor="middle" class="small">Windows は ConPTY</text>
+<rect x="730" y="165" width="220" height="70" rx="8"/><text x="840" y="195" text-anchor="middle">エージェントのペイン</text><text x="840" y="217" text-anchor="middle" class="small">omp · Claude Code · Codex …</text>
+<rect class="alt" x="730" y="290" width="220" height="70" rx="8"/><text x="840" y="320" text-anchor="middle">プラグインのホスト側</text><text x="840" y="342" text-anchor="middle" class="small">デーモン内で動く</text>
+<rect class="alt" x="360" y="335" width="250" height="50" rx="8"/><text x="485" y="365" text-anchor="middle" class="small">状態ファイル（画面・ディレクトリ・引数）</text>
+<path d="M240,70 L356,160" marker-end="url(#arr-d)"/>
+<path d="M240,200 L356,200" marker-end="url(#arr-d)"/>
+<path d="M240,330 L356,250" marker-end="url(#arr-d)"/>
+<path d="M610,175 L726,85" marker-end="url(#arr-d)"/>
+<path d="M610,200 L726,200" marker-end="url(#arr-d)"/>
+<path d="M610,225 L726,320" marker-end="url(#arr-d)"/>
+<path class="back" d="M485,290 L485,331" marker-end="url(#arr-d)"/><text x="497" y="318" class="edge-label">保存</text>
+</svg>
+<figcaption>FEATURES.md と docs/src/guide/tabs-panes-sessions.md をもとに作図。デーモンが落ちたあとは、状態ファイルから各ペインを元のディレクトリで起動し直します。</figcaption>
+</figure>
+<ul>
+<li><strong>復元：</strong>デーモンはペインごとにプログラム、引数、サイズ、ディレクトリ、画面、上限付きのスクロールバックを書き出します。クラッシュ、停止、アイドル終了のあとは、各ペインを保存した画面の上で同じディレクトリから再開します。エージェントのペインは <code>--resume</code> 付きで起動し、OSC 7577 で再開記録を登録したプログラムはそのまま戻ります。</li>
+<li><strong>その場での更新：</strong>Unix 系では、デーモンが新しい版を <code>exec</code> し、待ち受けソケットと各ペインの疑似端末を開いたままにします。シェルは終わらず、ウィンドウは再接続します。この方式は Windows にはありません。</li>
+<li><strong>ウィンドウなしで動かす：</strong>Settings › Sessions › Daemon の「Start at login」で、ログイン時にデーモンだけを起動します。メニューバー（macOS）かシステムトレイ（Windows と KDE）に、作業中のものと自分を待っているものが出ます。</li>
+<li><strong>終了させるもの：</strong>ウィンドウを閉じても、Tern を終了してもプログラムは残ります。ブロック、タブ、セッションを閉じたときに初めて終わります。</li>
+</ul>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>操作</th><th>macOS（Linux・Windows）</th></tr></thead>
+<tbody>
+<tr><td>コマンドパレット</td><td><kbd>⌘K</kbd>（<kbd>Ctrl+Shift+P</kbd>）</td></tr>
+<tr><td>新しいタブ ／ 右に分割 ／ 下に分割</td><td><kbd>⌘T</kbd> ／ <kbd>⌘D</kbd> ／ <kbd>⇧⌘D</kbd>（<kbd>Ctrl+Shift+T</kbd> ／ <kbd>Ctrl+Shift+Enter</kbd> ／ <kbd>Ctrl+Shift+O</kbd>）</td></tr>
+<tr><td>ブロックをズーム</td><td><kbd>⇧⌘↩</kbd>（<kbd>Ctrl+Shift+R</kbd>）</td></tr>
+<tr><td>ペインを退避 ／ 退避したペインを出す</td><td><kbd>⌃⇧↓</kbd> ／ <kbd>⌃⇧↑</kbd>（Ctrl+Shift+↓ ／ ↑）</td></tr>
+<tr><td>ピクチャインピクチャ</td><td><kbd>⌃⌘P</kbd>（<kbd>Ctrl+Alt+Shift+P</kbd>）</td></tr>
+<tr><td>入力のブロードキャスト（同じタブの全端末へ）</td><td><kbd>⌃⌘B</kbd>（<kbd>Ctrl+Alt+Shift+B</kbd>）</td></tr>
+<tr><td>Mission Control（タブ一覧） ／ 閉じたタブを開き直す</td><td><kbd>⌃⌥↑</kbd> ／ <kbd>⌥⇧⌘T</kbd></td></tr>
+</tbody></table></div>
+<p>退避したペインは、ウィンドウ下端にカードの山として並びます。「自分を待っている・完了・失敗・作業中・待機」の列に振り分けられ、エージェントのカードには計画の進み具合、直近のツール呼び出し、コンテキストの使用量が出ます。</p>
+<h3>見た目と設定</h3>
+<ul>
+<li>レイアウトは Rail、Float、Tiles（既定）、Studio、Dock の 5 種です。タブは上にも横にも置けます。</li>
+<li>設定ページは General、Agents、Appearance、Terminal、Lenses、Databases、Notebooks、Carly、Keyboard、Git、Plugins、Sessions、Hosts、Advanced です。<code>settings.json</code> には変更した項目だけが入ります。</li>
+<li>キー配置のプリセットとして Ghostty、kitty、cmux、tmux のものを重ねられます。テーマは CSS で書き、terminalcolors.com、Ghostty、Alacritty の配色を取り込めます。omp のテーマもそのまま着ます。</li>
+<li>クイックターミナルは、全画面アプリの上にもグローバルホットキーで出ます（macOS と Windows。Linux は <code>tern quick</code>）。</li>
+</ul>
+</section>
+
+<section id="remote" aria-labelledby="remote-title">
+<h2 class="sec-head" id="remote-title">04 — リモート・スマホ・ブラウザ：同じセッションに、どの画面からでも入る</h2>
+<p>別のマシンのセッションを、手元のウィンドウにローカルのように出せます。シェル、エージェント、ファイルは相手側で動きます。スマホやタブレットも、手元のコンピュータをホストにして同じ方式でつながります。</p>
+<div class="ve-code-block"><pre><code>tern remote setup user@host        <span class="c"># 自分の ssh でインストールし、ホスト鍵を固定する</span>
+tern remote windows host           <span class="c"># 相手のウィンドウと、そこで動いているもの</span>
+tern remote attach host            <span class="c"># そのウィンドウを手元に出す</span>
+tern remote doctor user@host       <span class="c"># 接続を 1 段ずつ検査し、失敗した段の直し方を出す</span>
+tern remote pair                   <span class="c"># ヘッドレスなマシンでスマホ用の QR コードを出す</span>
+tern web serve                     <span class="c"># ブラウザのタブから使う WebAssembly クライアントを配信する</span></code></pre></div>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>項目</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>セットアップ</td><td>手元の <code>~/.ssh/config</code>、鍵、踏み台がそのまま使われる。相手の <strong>ホームフォルダに</strong>インストールし、<code>sudo</code> は使わない。ユーザー権限でサービスを起動し、自分の鍵を <code>authorized_keys</code> に足してホスト鍵を固定する</td></tr>
+<tr><td>通信</td><td>UDP 8376 番の QUIC。届かなければ Stencil のリレーを通り、直接の経路が通じた時点でそちらに移る。Tailscale と Cloudflare Mesh のアドレスにも届く</td></tr>
+<tr><td>ホストの身元</td><td>Ed448 と ML-DSA-44 の署名を併用する耐量子のホスト鍵。エンドポイント ID がこの鍵の名前になる</td></tr>
+<tr><td>リモートで使えるもの</td><td>ノートブック、SQLite、git、かんばん、プロファイリングのブロック。Files ペインは相手のファイルを見る。<code>tern upload</code> と <code>tern download</code> でマシン間のコピーもできる</td></tr>
+<tr><td>電源投入直後の Mac</td><td><code>tern remote install --user --at-boot</code> が自分の crontab に <code>@reboot</code> を足す。FileVault がディスクのロック解除を待っている間は、どのサービスも起動しない</td></tr>
+<tr><td>複数アカウント</td><td><code>sudo tern remote install</code> のシステムサービスは root で動くため、root だけが書き換えられる場所にコピーして、そのコピーを実行する</td></tr>
+<tr><td>スマホとタブレット</td><td>「Connect from mobile…」の QR コードで組にする。エージェントが待っていればプッシュ通知が届く。実行中のエージェントは iOS 17.2 以降でロック画面と Dynamic Island のライブアクティビティ、Android では常駐通知に出て、許可と拒否を押せる</td></tr>
+<tr><td>ブラウザのタブ</td><td>端末を <code>&lt;canvas&gt;</code> に WebGPU で描く。ホスト側のプラグインのブロックとレンズは見えるが、Lua は動かない</td></tr>
+</tbody></table></div>
+<p>omp の <code>/live</code>（声での対話）をリモートで動かしている場合は、いま見ている側の Tern のマイクとスピーカーを使えます。エコー除去、ノイズ抑制、自動ゲインが付きます。</p>
+</section>
+
+<section id="blocks" aria-labelledby="blocks-title">
+<h2 class="sec-head" id="blocks-title">05 — 13 種のブロック：⌘Tab で行き来していたアプリを、シェルの隣に置く</h2>
+<p>ブロックは、いま選んでいるブロックの隣に開きます。設定の「Ask every time」を選ぶと、新しいタブや分割のたびにブロックの選択画面が出ます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>ブロック</th><th>できること</th></tr></thead>
+<tbody>
+<tr><td>Terminal</td><td>シェル。疑似端末の上で動く（Windows は ConPTY）</td></tr>
+<tr><td>Agent chat</td><td>omp をネイティブ描画で表示。Claude Code、Codex、Copilot、Antigravity、ACP の任意のエージェントは Tern のチャットで動く</td></tr>
+<tr><td>Git</td><td>コミットグラフ、ブランチ、行単位のステージ、コメント付きレビュー。変更の取り消しは <kbd>⌘Z</kbd></td></tr>
+<tr><td>File</td><td>コードエディタ（LSP、Vim モード）と、画像・PDF・3D モデル・音声・動画・アーカイブ・データファイルのビューア</td></tr>
+<tr><td>Note</td><td>セッションに付く Markdown メモ。<code>[[wikilink]]</code> が使える</td></tr>
+<tr><td>Browser</td><td>タブ、プロファイル、ページのインスペクタ。macOS 15.4 以降は WebExtensions も動く</td></tr>
+<tr><td>Notebook</td><td>Jupyter の <code>.ipynb</code>。標準ライブラリだけの Python カーネルを持ち、IPython は要らない。nbformat 4 をバイト単位で保って書き戻す</td></tr>
+<tr><td>Database</td><td>SQLite のほか、Parquet、CSV、JSON Lines、HAR、XLSX、Arrow IPC、Avro、pcap、字幕などを SQL のテーブルとして開く</td></tr>
+<tr><td>Board</td><td><code>TODO.md</code>（か Obsidian Kanban のファイル）をレーンとカードで表示し、バイト単位で保って書き戻す</td></tr>
+<tr><td>Canvas</td><td>無限ホワイトボード。図形、筆圧付きのインク、矢印、テキスト、画像。tldraw と Apple Freeform からの貼り付けに対応</td></tr>
+<tr><td>Task manager</td><td>プロセスごとの CPU・メモリ・GPU・ディスク。選んだプロセスをサンプリングしてフレームグラフにできる</td></tr>
+<tr><td>Screen</td><td>別のマシンの画面を操作付きで表示。音声と、Mac と PC のショートカット変換が付く</td></tr>
+<tr><td>Carly</td><td>Tern 自身のアシスタントをチャットとして開く</td></tr>
+</tbody></table></div>
+<p>プラグインが描くブロックも、同じ扱いで並びます。画面共有は、macOS では ScreenCaptureKit、Windows では DXGI、X11 では MIT-SHM と XDamage、Wayland ではデスクトップポータルと PipeWire で取り込みます。遅い回線では、古いフレームを捨てて新しいものを優先します。</p>
+<h3>ファイルとエディタ</h3>
+<ul>
+<li>Files ペインは、いま選んでいるブロックに追従するツリーです。git の状態、あいまい検索、サムネイル表示があり、リモートホストにも使えます。</li>
+<li>エディタは LSP 3.17 クライアントを持ち、補完、定義へ移動、ホバー、診断、リネーム、保存時の整形が使えます。言語サーバーは、ファイルを持つホスト側で動きます。</li>
+<li>JSON、TOML、YAML などは、コメント・キーの順序・書式を保つアウトライン編集になります。<code>package.json</code>、<code>Cargo.toml</code>、justfile、GitHub Actions のワークフローはフォームで開きます。</li>
+<li>⌘I で選択範囲をプロンプトから書き換え、次の変更をゴーストテキストで提案する編集予測も使えます。</li>
+</ul>
+</section>
+
+<section id="agents" aria-labelledby="agents-title">
+<h2 class="sec-head" id="agents-title">06 — エージェント：omp はネイティブ描画、ほかは ACP のチャットで動く</h2>
+<ul>
+<li><strong>omp：</strong>会話を Surface Protocol で送り、Tern が描きます。ツール呼び出しと思考は折りたためます。編集はインラインにも分割にも表示でき、サブエージェントやバックグラウンドジョブはカードになります。「Install omp」で Tern が omp を入れ、更新も任せられます。</li>
+<li><strong>Claude Code・Codex・Copilot・Antigravity：</strong>Settings › Agents › ACP chats を有効にすると、シェルで <code>claude</code>、<code>codex</code>、<code>copilot</code>、<code>agy</code> と打つだけで Tern のチャットが開きます。エイリアスやラッパー経由でも検出し、<code>--resume</code> や <code>--dangerously-skip-permissions</code> などのフラグもそのまま使います。<code>claude -p</code> のような非対話の実行は、エージェント自身の画面で動きます。独自のエージェントは Settings › Agents › Custom agents に ACP コマンドとして足せます。</li>
+<li><strong>サブエージェント：</strong>Claude Code・Codex・Antigravity のチャットでは、サブエージェントごとにカードが出て、ツール呼び出しと返答を追えます。</li>
+<li><strong>待たせない：</strong>承認、質問、失敗したコマンドは、ウィンドウ右上にカードとして残ります。<kbd>⇧⌘I</kbd> でキー操作がカードに移り、もう一度押すと通知センターが開きます。<kbd>⇧⌘U</kbd> は、いちばん長く待っているペインを前に出します。別のタブのエージェントが待ち始めたときは、いまのタブの上にそのカードが出てきて、その場で答えられます。</li>
+<li><strong>状態の表示：</strong>OSC 7501 を話すプログラム（omp とエージェントのチャット）は、作業中・待機・完了・失敗をペインに出します。ssh の先でも同じです。</li>
+<li><strong>シェルから聞く：</strong>zsh、bash 4.4 以降、fish、PowerShell、xonsh で、行頭を <code>?</code> にすると、その行はコマンドではなく omp への質問になります。omp は Tern のマニュアルを読み、次のプロンプトに入れるコマンドを返すことがあります。</li>
+<li><strong>Carly：</strong>⌘ を 2 回押すと開くアシスタントです。ユーザーの omp 上で動き、タブの切替、ファイルを開く、エージェントの起動、Canvas への描画、Markdown のメモ、定期実行、音声入力を行います。</li>
+<li><strong>選択範囲を渡す：</strong>⌥⌘L で、選んだファイルや差分の行を、パスと行番号つきでエージェントのプロンプトに入れます。</li>
+<li><strong>Clawdi：</strong>デスクトップに出る猫のペットで、入力に反応し、Claude Code と omp のセッションを追います。</li>
+</ul>
+<p>Workplane（シートごとにエージェントを 1 つ置く、拡大縮小できる面）は開発ビルド限定で、リリース版にはありません。</p>
+</section>
+
+<section id="surface" aria-labelledby="surface-title">
+<h2 class="sec-head" id="surface-title">07 — Surface Protocol とレンズ：端末の中のプログラムが、ネイティブ UI を描く</h2>
+<p>Tern Surface Protocol（TSP）では、端末の中のプログラムが、文字のセルではなく部品の木（<code>card</code>、<code>table</code>、<code>stats</code>、<code>tabs</code>、<code>button</code>、<code>chart</code>、<code>md</code> など）を送ります。レイアウト、テーマ、アニメーションは Tern 側が受け持ちます。回転する待機表示と経過時間も Tern が刻み、「Reduce motion」に従います。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="tsp-svg-title">
+<title id="tsp-svg-title">Surface Protocol の流れ。プログラムは hello を問い合わせる。Tern が答えれば、文書とフレームを APC エスケープで送り、Tern がレイアウトと描画を行う。答えない端末には何も話さず、プログラムは従来の ANSI テキストで出力する。</title>
+<defs><marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="40" width="190" height="80" rx="8"/><text x="105" y="75" text-anchor="middle">ペインのプログラム</text><text x="105" y="98" text-anchor="middle" class="small">ローカルでも ssh の先でも</text>
+<rect x="250" y="40" width="190" height="80" rx="8"/><text x="345" y="75" text-anchor="middle">hello を問い合わせる</text><text x="345" y="98" text-anchor="middle" class="small">端末が答えるかを見る</text>
+<rect class="fix" x="490" y="40" width="210" height="80" rx="8"/><text x="595" y="68" text-anchor="middle">文書とフレームを送る</text><text x="595" y="90" text-anchor="middle" class="mono">ESC _ tsp;…</text>
+<rect class="fix" x="750" y="40" width="200" height="80" rx="8"/><text x="850" y="75" text-anchor="middle">Tern が描く</text><text x="850" y="98" text-anchor="middle" class="small">レイアウト・テーマ・動き</text>
+<rect class="alt" x="250" y="210" width="450" height="80" rx="8"/><text x="475" y="245" text-anchor="middle">ANSI のテキストを出力する</text><text x="475" y="268" text-anchor="middle" class="small">Tern の外で動かしたときと同じ表示</text>
+<path d="M200,80 L246,80" marker-end="url(#arr-s)"/>
+<path d="M440,80 L486,80" marker-end="url(#arr-s)"/><text x="463" y="70" text-anchor="middle" class="edge-label">応答あり</text>
+<path d="M700,80 L746,80" marker-end="url(#arr-s)"/>
+<path class="in" d="M345,120 L345,206" marker-end="url(#arr-s)" style="stroke: var(--chart-2);"/><text x="357" y="170" class="edge-label in">応答なし</text>
+</svg>
+<figcaption>docs/src/protocol/ と FEATURES.md をもとに作図。メッセージは端末の APC エスケープなので、ssh、デーモン、tmux の中でも通ります。</figcaption>
+</figure>
+<ul>
+<li>面（surface）のモードは inline、screen、flow の 3 つで、領域は <code>main</code>、<code>dock</code>、<code>layer</code> があります。</li>
+<li>流量制御はクレジット方式で、保持量の上限、スナップショット、上限値が決まっています。プログラム側のスタイルシートとアイコンも送れます。</li>
+<li><code>.ompcast</code> は、ペインの出力（VT と TSP）をそのまま記録したファイルです。Tern のペイン描画を WebAssembly にしたプレーヤーが、ブラウザで WebGPU を使って再生します。</li>
+</ul>
+<h3>コマンドレンズ</h3>
+<p>シェル統合が「コマンドが始まった」（OSC 133;C）と伝えると、対応するレンズが出力を横取りして、表・ツリー・バッジのネイティブ表示に変えます。生の出力は 1 クリックで見られます。Settings › Lenses でレンズごとにオン・オフできます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>系統</th><th>対象のコマンド（抜粋）</th></tr></thead>
+<tbody>
+<tr><td>git・jj</td><td><code>git status</code>、<code>diff</code>、<code>log</code>、<code>blame</code>、<code>branch</code>、<code>stash</code>、<code>reflog</code> ほか、<code>jj status</code>・<code>log</code></td></tr>
+<tr><td>フォージ</td><td><code>gh pr</code>、<code>issue</code>、<code>run</code>、<code>repo</code>、<code>release</code> の一覧と詳細</td></tr>
+<tr><td>コンテナ・クラウド</td><td><code>docker ps</code>・<code>images</code>・<code>logs</code>・<code>compose</code>、<code>kubectl get</code>・<code>describe</code>・<code>logs</code>・<code>top</code>、<code>helm</code>、<code>terraform plan</code>・<code>apply</code>、<code>aws</code>・<code>gcloud</code>・<code>az</code> の JSON</td></tr>
+<tr><td>ファイル・表示・検索</td><td><code>ls</code>、<code>eza</code>、<code>tree</code>、<code>find</code>、<code>fd</code>、<code>du</code>、<code>cat</code>、<code>bat</code>、<code>jq</code>、<code>sqlite3</code>、<code>psql</code>、<code>rg</code>、<code>grep</code></td></tr>
+<tr><td>ビルド・テスト</td><td><code>cargo build</code>・<code>test</code>・<code>nextest</code>・<code>clippy</code>、<code>go test</code>、<code>swift build</code>、<code>npm</code>・<code>pnpm</code>・<code>yarn</code>・<code>bun</code>、<code>vitest</code>、<code>tsc</code>、<code>eslint</code>、<code>pytest</code>、<code>ruff</code>、<code>mypy</code>、<code>uv</code>、<code>make</code>、<code>just</code></td></tr>
+<tr><td>システム・ネットワーク</td><td><code>ps</code>、<code>df</code>、<code>lsof -i</code>、<code>ss</code>、<code>brew</code>、<code>dig</code>、<code>curl</code>、<code>ping</code>、<code>mtr</code>、<code>man</code>、<code>--help</code>、<code>journalctl</code></td></tr>
+</tbody></table></div>
+<p>組み込みは合計 73 個で、一覧は <code>app/tern-lens/locales/messages.toml</code> にあります。プラグインでレンズを足せます。</p>
+</section>
+
+<section id="core" aria-labelledby="core-title">
+<h2 class="sec-head" id="core-title">08 — 端末コアとシェル統合：kitty 互換の端末に、ネイティブのプロンプトを重ねる</h2>
+<p>端末コア（<code>lib/term</code>）は、PTY の読み取りと VT の解析を行い、kitty 互換の画面モデルに入れます。<code>TERM=xterm-kitty</code> を名乗り、terminfo のエントリは <code>tic</code> を使わず Tern 内でコンパイルします。<code>tern ssh</code> は、そのエントリを接続先に運びます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>プロトコル</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>kitty キーボード</td><td>段階的な拡張とレガシーへの退避。ショートカットは US 配列のキーで照合するため、キリル配列でも <kbd>Ctrl+C</kbd> が効く</td></tr>
+<tr><td>kitty グラフィックス</td><td>画像、配置、Unicode プレースホルダー。バッファごとに保存量の上限がある</td></tr>
+<tr><td>OSC 66 · 5113 · 72</td><td>kitty のテキストサイズ指定、rsync 差分つきのファイル転送（書き込みはユーザーの確認を待つ）、ドラッグ&amp;ドロップ</td></tr>
+<tr><td>OSC 133 · 7 · 8</td><td>プロンプトとコマンドの印、作業ディレクトリ、ハイパーリンク</td></tr>
+<tr><td>OSC 52 · モード 5522</td><td>クリップボードの書き込み。プログラムがクリップボードを読むことはなく、5522 は貼り付けをイベントとして渡す</td></tr>
+<tr><td>モード 2026</td><td>同期出力</td></tr>
+<tr><td>tmux 制御モード</td><td><code>tmux -CC</code> の各ウィンドウが Tern のタブになる。ssh の先でも動く</td></tr>
+</tbody></table></div>
+<p>貼り付けの安全策として、制御コードや複数行を含む貼り付けは、実行されうるプログラムへ入る前に確認します（Settings › Terminal › Pasting）。macOS の Secure Keyboard Entry は、<code>sudo</code> や <code>ssh</code> のパスワード入力中に自動でオンになり、錠のマークが出ます。</p>
+<h3>シェル統合とネイティブのプロンプト</h3>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>シェル</th><th>統合</th><th>ネイティブのプロンプト</th></tr></thead>
+<tbody>
+<tr><td>zsh</td><td>あり</td><td>全プリセット。自分の powerlevel10k 設定も使える</td></tr>
+<tr><td>bash · fish · PowerShell · nushell</td><td>あり</td><td>全プリセット</td></tr>
+<tr><td>xonsh</td><td>あり</td><td>なし</td></tr>
+<tr><td>cmd</td><td>ディレクトリのみ</td><td>なし</td></tr>
+<tr><td>WSL</td><td>中の bash か zsh</td><td>bash か zsh と同じ</td></tr>
+</tbody></table></div>
+<p>統合は自分の起動ファイルのあとに読まれます。<code>-c</code> やスクリプトで起動したシェルには入りません。ネイティブのプロンプトは、リサイズしても折り返さないバーとして Tern が描き、ディレクトリ、git、ツールのバージョン、クラウドと Kubernetes のコンテキスト、バッテリーなどの部品を UI スレッドの外で計算します。Tab 補完はポップオーバーに出ますが、何が補完されるかを決めるのはシェルです。</p>
+</section>
+
+<section id="plugins" aria-labelledby="plugins-title">
+<h2 class="sec-head" id="plugins-title">09 — プラグインと SDK：Luau でブロックを足し、4 言語で UI を描く</h2>
+<p>プラグインは Luau で書きます。各プラグインは、ホスト側とウィンドウ側の 2 つの半分に分かれ、それぞれ別のサンドボックス VM で動きます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>半分</th><th>動く場所</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td>host</td><td>ペインが動く場所のデーモン（リモートホストでも）</td><td>レンズ、コマンドの監視、ペインへの書き込み、スポーンのフィルタなど</td></tr>
+<tr><td>window</td><td>各ウィンドウの UI スレッド</td><td>ブロックの描画、コマンドとキー割り当て、ファイルやリンクの開き方の振り分け、クロームとスタイル</td></tr>
+</tbody></table></div>
+<p>プラグインで足せるのは、ブロック、コマンドレンズ、コマンドとキー、ファイルやリンクを開く経路、クロームとスタイル、テーマ、構文ハイライト、ファイルアイコンテーマ、レイアウトとワークスペース、Carly のツール、エディタのホバー、ホストのフックです。VM は 256 MiB まで、実行時間にも上限があります。デスクトップのリリースビルドは、Luau のコードジェネレーターでネイティブコードにコンパイルします。iOS は解釈実行です。</p>
+<div class="ve-code-block"><pre><code>tern plugin install github.com/stencil-hq/tern/sdk/plugins/examples/jsonx
+tern plugin types DIR      <span class="c"># luau-lsp 用の tern.d.luau を書き出す</span>
+tern plugin list --json</code></pre></div>
+<p>公式のサンプルは <code>sdk/plugins/examples</code> にあり、Terraform の plan、レビューキュー、JSON エクスプローラー、長時間コマンド、ディレクトリ変数、プロジェクトのワークスペースなどです。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>言語</th><th>パッケージ</th><th>置き場所</th></tr></thead>
+<tbody>
+<tr><td>Rust</td><td>crate <code>tern-sdk</code></td><td><code>sdk/rust</code></td></tr>
+<tr><td>Python</td><td>PyPI の <code>tern-sdk</code></td><td><code>sdk/python</code></td></tr>
+<tr><td>Go</td><td><code>github.com/stencil-hq/tern/sdk/go/tern</code></td><td><code>sdk/go/tern</code></td></tr>
+<tr><td>TypeScript</td><td><code>@stencil-hq/tern</code>（TSX 対応）</td><td><code>sdk/typescript</code></td></tr>
+</tbody></table></div>
+<p>4 つの SDK は、Surface Protocol のバイト列まで一致するように作られています。端末の中で動くプログラムが、これらでネイティブ UI を描きます。</p>
+<div class="ve-callout warn"><strong>プラグインに権限の仕組みはありません。</strong>docs/src/concepts/security.md は、プラグインを「自分で選んで実行するコード」として扱うと明記しています。パッケージはプラグインのフォルダに置かれた時点で、ユーザーと同じ権限で動き始めます。<code>tern.fs</code>、<code>tern.process</code>、<code>tern.fetch</code> で、ファイルの読み書き、任意のプログラムの起動、任意の HTTP リクエストができ、シェルへの入力、実行したコマンドの行の取得、ウィンドウ全体のスタイルの上書きも含まれます。サンドボックスが防ぐのは、バグのあるプラグインが Tern を壊すことで、悪意のあるプラグインではありません。</div>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<h2 class="sec-head" id="cli-title">10 — tern コマンド：クリックでできることは、スクリプトからもできる</h2>
+<p>セッション系のコマンドは <code>--json</code> で機械可読の出力を返し、デーモンに命令すると、開いている全ウィンドウがすぐに追従します。zsh、bash、fish、PowerShell、xonsh には、ブロック ID、セッション、プラグイン、ホスト名まで補完する Tab 補完が付属します。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>領域</th><th>コマンド</th></tr></thead>
+<tbody>
+<tr><td>セッションとブロック</td><td><code>ls</code>、<code>inspect</code>、<code>new session</code>、<code>new tab</code>、<code>split</code>、<code>run</code>、<code>move</code>、<code>pip</code>、<code>dock</code>、<code>rename</code>、<code>focus</code>、<code>close</code>、<code>kill</code>、<code>wait --until exit|prompt|idle=MS</code>、<code>keep-open</code></td></tr>
+<tr><td>プログラムの操作</td><td><code>send BLOCK keys|text|paste|mouse …</code>、<code>capture BLOCK [--html|--ansi] [--scrollback] [--surfaces]</code>、<code>process</code>、<code>events</code></td></tr>
+<tr><td>開く</td><td><code>open PATH[:LINE[:COL]]</code>、<code>db PATH</code>、<code>browser JSON</code>、<code>browser extension add|list|remove</code>、<code>-e COMMAND</code></td></tr>
+<tr><td>エージェント</td><td><code>acp</code>、<code>ask</code>、<code>plain COMMAND</code></td></tr>
+<tr><td>リモート</td><td><code>remote setup|serve|install|update|pair|trust|doctor|hosts|discover|windows|attach|forget</code>、<code>ssh</code>、<code>upload</code>、<code>download</code>、<code>copy</code>、<code>web serve</code></td></tr>
+<tr><td>Tern 自体</td><td><code>restart</code>、<code>reopen</code>、<code>quick</code>、<code>record</code>、<code>docs</code>、<code>perf</code>、<code>themes import</code>、<code>whoami</code>、<code>plugin …</code></td></tr>
+<tr><td>開発</td><td><code>shot</code>、<code>serve</code>、<code>ctl</code>、<code>bundle</code>、<code>register</code></td></tr>
+</tbody></table></div>
+<p><code>tern docs</code> は、ユーザーガイドとプラグイン SDK の本を、ネットワークもブラウザもなしで端末に表示します。同じ本が <a href="https://docs.stencil.so/tern/">docs.stencil.so/tern</a> にも公開されています。</p>
+</section>
+
+<section id="kit" aria-labelledby="kit-title">
+<h2 class="sec-head" id="kit-title">11 — StencilKit：Tern の下にある、自作の UI スタック</h2>
+<p>StencilKit は、保持型 DOM、CSS エンジン、レイアウト、文字組み、GPU レンダラー、各 OS のウィンドウ層をまとめたスタックです。クレートは同じリポジトリのワークスペースにあり、crates.io には公開されていません。Tern のほかに、デスクトップペットの Clawdi、devtools のウィンドウ、ウィジェットのギャラリーが同じスタックの上にあります。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 150" role="img" aria-labelledby="kit-svg-title">
+<title id="kit-svg-title">1 フレームの処理。アニメーションの更新、スタイルの再計算、レイアウト、描画リストの構築を経て、GPU に渡すシーンになる。</title>
+<defs><marker id="arr-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="30" width="165" height="80" rx="8"/><text x="92" y="64" text-anchor="middle" class="mono">anim::tick</text><text x="92" y="88" text-anchor="middle" class="small">アニメーション</text>
+<rect x="215" y="30" width="165" height="80" rx="8"/><text x="297" y="64" text-anchor="middle" class="mono">style::restyle</text><text x="297" y="88" text-anchor="middle" class="small">CSS のカスケード</text>
+<rect x="420" y="30" width="165" height="80" rx="8"/><text x="502" y="64" text-anchor="middle" class="mono">layout::layout</text><text x="502" y="88" text-anchor="middle" class="small">ボックスの配置</text>
+<rect x="625" y="30" width="165" height="80" rx="8"/><text x="707" y="64" text-anchor="middle" class="mono">paint::build</text><text x="707" y="88" text-anchor="middle" class="small">描画リスト</text>
+<rect class="fix" x="830" y="30" width="120" height="80" rx="8"/><text x="890" y="64" text-anchor="middle" class="mono">gfx::Scene</text><text x="890" y="88" text-anchor="middle" class="small">GPU へ</text>
+<path d="M175,70 L211,70" marker-end="url(#arr-k)"/>
+<path d="M380,70 L416,70" marker-end="url(#arr-k)"/>
+<path d="M585,70 L621,70" marker-end="url(#arr-k)"/>
+<path d="M790,70 L826,70" marker-end="url(#arr-k)"/>
+</svg>
+<figcaption>FEATURES.md の流れ図をもとに作図。ノードの変更に付く dirty フラグで、各フレームは必要な作業だけをやり直します。</figcaption>
+</figure>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>層</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>CSS（<code>lib/css</code>）</td><td>349 のプロパティ。<code>@container</code>、<code>@layer</code>、<code>@scope</code>、CSS Nesting、<code>:has()</code>、<code>oklch()</code>、<code>color-mix()</code>、<code>light-dark()</code>、スクロール駆動アニメーションなど。<code>@supports</code>、エンジン内の <code>@import</code>、<code>aspect-ratio</code>、グリッドの template areas と名前付きライン、レイアウトでの右から左の <code>direction</code> は未実装</td></tr>
+<tr><td>レイアウト（<code>lib/layout</code>）</td><td>ブロック、フロート、flex、grid、絶対配置、インライン、テーブル。アルゴリズムは Taffy 0.15 を出発点に、自前で引き取って絞ったもの。grid とテーブルの挙動は Chrome と照合している</td></tr>
+<tr><td>文字（<code>lib/text</code>）</td><td>harfrust（HarfBuzz 互換）で整形し、UAX #14 で改行、UAX #9 で双方向テキストを扱う。macOS は CoreText、Windows は DirectWrite、Linux・Android・Web は純 Rust で描く</td></tr>
+<tr><td>GPU（<code>lib/gfx</code>）</td><td>macOS と iOS は Metal、Windows は Direct3D 11、Linux と Android は Vulkan か OpenGL、Web は WebGPU の 5 系統。ソフトウェアのアダプターは、ほかに無いときだけ使う</td></tr>
+<tr><td>効果</td><td><code>filter: glass()</code> による液体ガラス（iOS のガラスを実機で計測して近似したもので、Apple のシェーダーではないとコード上に明記）。ばねのアニメーション、<code>ripple()</code>、<code>dissolve()</code> など</td></tr>
+<tr><td>入力とアクセシビリティ</td><td>macOS は VoiceOver、Windows は Narrator と UI Automation に対応。Linux、iOS、Android のスクリーンリーダーは「まだ」</td></tr>
+</tbody></table></div>
+<h3>ヘッドレスのテスト環境と devtools</h3>
+<ul>
+<li><code>tern shot</code> は、画面なしで仮想時計の上にアプリを動かし、シナリオスクリプトを PNG（とレイアウトの JSON）にします。Tern には 1,093 個のシナリオがあります（<code>just tern-shots</code>）。</li>
+<li><code>tern serve</code> と <code>tern ctl</code> は、ヘッドレスのセッション、または <code>--control</code> で起動した実ウィンドウに、1 行ずつ命令して JSON を 1 行で受け取ります。MP4 の録画、CSS のライブ再読み込みも行えます。</li>
+<li><kbd>⌥⌘I</kbd> か <kbd>F12</kbd> で、Chrome 風の devtools（Elements、Styles、Console の Luau REPL、Performance、Recorder など）が開きます。devtools 自体も StencilKit のドキュメントです。</li>
+<li>テストでは、ヘッドレスの Chrome が測ったボックスと出力を正解として、Rust のテストが照合します。</li>
+</ul>
+</section>
+
+<section id="bench" aria-labelledby="bench-title">
+<h2 class="sec-head" id="bench-title">12 — ベンチマーク：作者の計測と、その読み方</h2>
+<p>以下は README と FEATURES.md にある作者の計測結果です。この資料では再計測していません。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>比較</th><th>README の記載</th></tr></thead>
+<tbody>
+<tr><td>端末エンジン（Tern と Ghostty、ウィンドウなし、8 種の入力）</td><td>Tern のスループットが高いのは 8 種中 6 種。ピークメモリが少ないのは 8 種すべて。Ghostty の総 CPU 時間が少ないのは 6 種</td></tr>
+<tr><td>UI（StencilKit、Electron、GPUI、Rune、5 つのワークロード）</td><td>vsync オフで、1 フレームあたりの CPU 時間が最も少ないのは、Linux と macOS の両方で 5 つすべて</td></tr>
+</tbody></table></div>
+<p>FEATURES.md の Performance 節は、README の要約より細かく書いています。スループットが最も高かったのは、Linux（RTX 5070）では 5 つすべて、macOS（M4 Max）では 4 つです。macOS では、Electron と GPUI のほうが、仮想化したリストのスクロールが速い結果でした。Rune は、起動の速さが両方の機械で最も速く、Linux ではメモリも最小でした。</p>
+<p>リポジトリには、ほかに起動時間（<code>launch-bench.ts</code>、起動から最初の操作可能なフレームまでの p95 が 250 ms を超えると失敗）、実際の omp を動かしたときのフレーム時間（<code>omp-bench.ts</code>）、描画パイプラインの各段（<code>pipeline_bench.rs</code>）、シェーダー（<code>lib/shader-bench</code>）の計測スクリプトがあります。比較対象と条件を選んだのは作者である点に注意してください。</p>
+</section>
+
+<section id="build" aria-labelledby="build-title">
+<h2 class="sec-head" id="build-title">13 — ビルドと構成：just で動かし、lib は app に依存しない</h2>
+<p>前提は <a href="https://rustup.rs">rustup</a> と <a href="https://github.com/casey/just">just</a> です。<code>rust-toolchain.toml</code> が nightly-2026-12-13 を固定し、最初のビルドで自動的に入ります。</p>
+<div class="ve-code-block"><pre><code>just tern                  <span class="c"># リリースビルドを作って起動（現在のディレクトリに 1 タブ）</span>
+just tern ~/src            <span class="c"># 指定フォルダでタブを開いて起動</span>
+just tern-install          <span class="c"># macOS：ビルド、署名し、/Applications/Tern.app に入れる</span>
+just check                 <span class="c"># ワークスペースの型検査</span>
+just test                  <span class="c"># Rust のテスト（cargo-nextest）とドキュメントテスト</span>
+just lint                  <span class="c"># rustfmt の確認と clippy</span>
+just ci                    <span class="c"># 整形、macOS と Windows 向けの clippy、テスト</span>
+just tern-shots            <span class="c"># ヘッドレスのシナリオを target/shots/tern/ に描く</span></code></pre></div>
+<p>テストの素材、参照画像、ドキュメントの図は Git に入っておらず、<code>just assets</code>（Python 3.11 以上）が cdn.stencil.so から取得します。テスト、clippy、シナリオ撮影、ドキュメントの recipe は先にこれを実行します。Linux のビルドには Vulkan、Wayland、xkbcommon のライブラリが要ります。モバイルは <code>just tern-ios</code> と <code>just tern-android</code>、ブラウザ版は <code>just tern-web</code> です。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>ディレクトリ</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>lib/</code></td><td>Tern が載るネイティブスタックの再利用可能なクレート（84 ディレクトリ）。<code>app/</code> には依存しない（<code>just boundary</code> が検査）</td></tr>
+<tr><td><code>app/</code></td><td>Tern 自身のクレート（15 ディレクトリ）：アプリ本体と CLI、Web とトレイのクライアント、プラグイン、エージェント関連</td></tr>
+<tr><td><code>sdk/</code></td><td>Surface Protocol のライブラリ 4 言語と、サンプルのプラグイン</td></tr>
+<tr><td><code>docs/</code></td><td>ユーザーガイドとプラグイン SDK の本（mdBook）</td></tr>
+<tr><td><code>bench/</code></td><td>ベンチマーク。独立した Cargo ワークスペース</td></tr>
+<tr><td><code>tools/</code> · <code>vendor/</code></td><td>ビルド・パッケージ・リリースのスクリプトとテストの基準。パッチを当てたサードパーティのクレート</td></tr>
+</tbody></table></div>
+<p>主なクレートは、端末コア <code>stencil-term</code>、UI の <code>stencil-ui</code>、GPU の <code>stencil-gfx</code>、ヘッドレスのハーネス <code>stencil-harness</code>、Surface Protocol の描画 <code>tern-surface</code>、プラグインの <code>tern-plugins</code>、アプリ本体の <code>tern</code> です。</p>
+<p>貢献の前に AGENTS.md を読む決まりです。JS と TS は Bun のみ（<code>npm</code>・<code>pnpm</code>・<code>yarn</code> は使わない）、Python は <code>uv run</code> のみで、<code>pip</code> は使いません。<code>parking_lot::Mutex</code>、<code>flume</code>、<code>thiserror</code>、<code>jiff</code>、<code>stencil-thread</code> を使い、<code>std::thread::spawn</code> は clippy が禁止しています。ログは <code>tracing</code> だけで、<code>unsafe</code> には <code>// SAFETY:</code> が要ります。テストの再試行は 0 回で、不安定なテストは壊れたコードとして扱われます。ユーザーに見える変更は、<code>app/tern/CHANGELOG.md</code> の <code>## Unreleased</code> に、使う人向けの文で書きます。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">14 — 注意点</h2>
+<ul>
+<li><strong>プラグインはユーザーと同じ権限で動く。</strong>実行前の確認も権限の一覧もありません。出所を確かめたプラグインだけを入れてください。<code>tern plugin install github.com/…</code> は、GitHub 上のコードをそのまま取り込みます。</li>
+<li><strong><code>curl | sh</code> で入れる。</strong>インストーラはリリースの署名付きマニフェストと照合しますが、実行前に <code>install.sh</code> を読みたい場合は、リポジトリのルートにあります。</li>
+<li><strong>リモート接続は Stencil のリレーを通ることがある。</strong>UDP 8376 に届かないとき、直接の経路が通じるまでリレーを使います。リレーが何を見られるかは、この資料では確認していません。使わない場合は、<code>tern remote serve --no-stun --no-portmap</code> で、公開 STUN サーバーへの問い合わせとルーターへのポート開放要求を止められます。</li>
+<li><strong>エージェント機能は別のツールが前提。</strong>Claude Code、Codex、Copilot、Antigravity のチャットは、それぞれのコマンドが入っている必要があります。<code>?</code> での質問と Carly は omp を使います。GitHub ブロックと Git ブロックの PR 連携には <code>gh</code> が要ります。</li>
+<li><strong>プラットフォームで機能が違う。</strong>デーモンのその場更新は Unix 系だけです。ブラウザブロックの WebExtensions は macOS 15.4 以降だけです。iOS にはコマンドラインがなく、プラグインのホスト側が動きません。ブラウザのタブでは Lua が動きません。Linux・iOS・Android にはスクリーンリーダー対応がまだありません。</li>
+<li><strong>Workplane は開発ビルド限定。</strong>リリース版にはありません。</li>
+<li><strong>版の数字が 2 つある。</strong>Cargo の workspace 版は <code>0.1.0</code>（<code>publish = false</code>）で、利用者向けの版は <code>app/tern/CHANGELOG.md</code> の 1.0.1 が最新の節です。1.0.1 の破壊的変更として、SDK が <code>sdk/</code> に移り、旧 stencil-hq/tern-sdk がアーカイブされたこと、Go の import パスが変わったことも書かれています。</li>
+<li><strong>ビルドには重い前提がある。</strong>nightly の Rust、CDN から取得するテスト素材、Linux のグラフィックスライブラリが要ります。</li>
+<li><strong>この資料は読むだけで作っている。</strong>Tern の実行、ベンチマークの再現、各プラットフォームでの動作確認はしていません。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">出典</h2>
+<ul>
+<li><a href="https://github.com/stencil-hq/tern">stencil-hq/tern</a> の README.md、FEATURES.md、AGENTS.md、<code>app/tern/CHANGELOG.md</code>、<code>rust-toolchain.toml</code></li>
+<li>ユーザーガイド：<code>docs/src/guide/</code> の getting-started、tabs-panes-sessions、remote、agents、blocks、settings</li>
+<li>プラグインとプロトコル：<code>docs/src/concepts/security.md</code>、<code>docs/src/concepts/support-matrix.md</code>、<code>docs/src/reference/cli.md</code>、<code>docs/src/guides/shell.md</code></li>
+<li>公式の配布ページ <a href="https://build.stencil.so/tern">build.stencil.so/tern</a>、ドキュメント <a href="https://docs.stencil.so/tern/">docs.stencil.so/tern</a>、サイト <a href="https://stencil.so/tern">stencil.so/tern</a></li>
+</ul>
+<p class="source-note">確認日 2026-12-21、コミット <a href="https://github.com/stencil-hq/tern/commit/5803524">5803524</a>（2026-12-20）時点。ソースと文書を読んでまとめたもので、アプリの実行や性能の再計測はしていない。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
