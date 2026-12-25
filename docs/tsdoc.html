@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TSDoc — TypeScript の API コメントの書き方と解析</title>
+  <meta name="description" content="配列の先頭を返す関数を例に、TSDoc の要約、引数、戻り値の書き方と、パーサーや ESLint での確認方法を解説します。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="TSDoc — TypeScript の API コメントの書き方と解析">
+  <meta property="og:description" content="関数のコメントと解析結果を見比べながら、3 種類のタグと構文の確認方法を学びます。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/tsdoc.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="TSDoc — TypeScript の API コメントの書き方と解析">
+  <meta name="twitter:description" content="要約、引数、戻り値の書き方から Playground と ESLint での確認まで。">
+  <style>
+    :root { color-scheme: light dark; --ink: #192c46; --paper: #f5f7fc; --card: white; --accent: #304ead; --line: #ccd6ea }
+    @media (prefers-color-scheme: dark) {
+      :root { --ink: #e6edff; --paper: #101829; --card: #192742; --accent: #adc4ff; --line: #425576 }
+    }
+    * { box-sizing: border-box }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.85 Optima, "Hiragino Sans", sans-serif }
+    main { width: min(1060px, 91%); margin: 2rem auto 5rem; overflow-wrap: anywhere }
+    a, dt, h2 { color: var(--accent); text-underline-offset: .22em }
+    header, section { padding: 2rem 0; border-bottom: 1px solid var(--line) }
+    h1, h2, h3, p, dl, pre { margin: 0 }
+    h1 { font-size: clamp(2.8rem, 8vw, 5rem); line-height: 1.18; letter-spacing: -.04em }
+    h1 span { display: block; font-size: clamp(1.2rem, 3vw, 2rem); letter-spacing: 0; margin: .6rem 0 1rem; line-height: 1.5 }
+    h2 { font-size: 1.35rem; margin-bottom: 1rem }
+    p { max-width: 49em }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 1rem }
+    .ve-card, .ve-code-block { padding: 1.25rem; border-radius: 14px; min-width: 0 }
+    .ve-card { background: var(--card); border: 1px solid var(--line) }
+    .ve-code-block { background: #132342; color: #f1f6ff }
+    code { font: .94em/1.8 "Cascadia Code", Menlo, monospace; background: #738bc622; padding: .15em .3em; border-radius: 4px }
+    .ve-code-block pre code { background: transparent; padding: 0 }
+    pre { white-space: pre-wrap; font-size: .94rem }
+    b { color: #8ee3cf }
+    dd { margin: 0 }
+    dt { font-weight: bold }
+    dt:not(:first-child), .grid + p, p + .grid, h3 + p { margin-top: .8rem }
+    li + li { margin-top: .7rem }
+    footer { padding-top: 1rem; display: flex; flex-wrap: wrap; gap: 1.5rem }
+  </style>
+</head>
+<body>
+<main>
+  <a href="../index.html">← 資料一覧</a>
+  <header>
+    <h1>TSDoc<span>TypeScript の API コメントの書き方と解析</span></h1>
+    <p>TSDoc は、複数のツールが TypeScript のドキュメントコメントを同じように読み取れるようにするための構文の提案です。関数の宣言の直前に <code>/** … */</code> を書くだけで始められます。</p>
+  </header>
+
+  <section>
+    <h2>01　空の配列を渡すと何が返る？</h2>
+    <p>戻り値の型が <code>string | undefined</code> でも、どんなときに <code>undefined</code> になるかは型だけでは分かりません。その条件を <code>@returns</code> に書きます。</p>
+    <div class="grid">
+      <div class="ve-code-block">
+        <pre><code>/**
+ * 配列の先頭の名前を取得します。
+ *
+ * <b>@param</b> names - 検索順に並べた名前の配列
+ * <b>@returns</b> 先頭の名前。空の配列なら `undefined`。
+ */
+export function firstName(
+  names: readonly string[]
+): string | undefined {
+  return names[0];
+}</code></pre>
+      </div>
+      <dl class="ve-card">
+        <dt>要約 → <code>summarySection</code></dt>
+        <dd>冒頭の文が要約になります。ここでは、関数が何を取得するかを伝えます。</dd>
+        <dt>引数 → <code>params</code></dt>
+        <dd>宣言と同じ名前の後に、空白で挟んだハイフンと説明を続けます。型は宣言に書きます。</dd>
+        <dt>戻り値 → <code>returnsBlock</code></dt>
+        <dd><code>firstName([])</code> は <code>undefined</code>、<code>firstName([""])</code> は空文字列を返します。</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <h2>02　タグの種類で説明の範囲が決まる</h2>
+    <div class="grid">
+      <article class="ve-card">
+        <h3>ブロックタグ</h3>
+        <code>@remarks 入力の順序は変えません。</code>
+        <p>新しい説明欄を始めます。要約の後に詳しい動作を補足できます。上の <code>@param</code> と <code>@returns</code> もこの仲間です。</p>
+      </article>
+      <article class="ve-card">
+        <h3>インラインタグ</h3>
+        <code>逆順なら {@link lastName} を参照。</code>
+        <p>波括弧で囲み、文中に埋め込みます。ここでは関連する関数 <code>lastName</code> がある場合に、その宣言を参照します。</p>
+      </article>
+      <article class="ve-card">
+        <h3>修飾タグ</h3>
+        <code>@beta</code>
+        <p>説明文を伴わず、宣言全体の性質を示します。たとえば <code>@beta</code> は今後仕様が変わる可能性のある API に付けます。</p>
+      </article>
+    </div>
+    <p>タグの種類は書き方を表します。利用できる機能はツールごとに異なるため、<code>@beta</code> などの拡張タグは<a href="https://tsdoc.org/pages/spec/standardization_groups/">標準化区分</a>と利用先の対応状況を確認してください。</p>
+  </section>
+
+  <section>
+    <h2>03　コメントの構文を確認する</h2>
+    <ol>
+      <li><a href="https://tsdoc.org/play/">TSDoc Playground</a> に、上の例の <code>/**</code> から <code>*/</code> までを貼り付けます。要約、引数、戻り値がそれぞれ別の要素として解析されることを確認します。</li>
+      <li><code>@param names -</code> のハイフンを消して、診断メッセージの変化を見ます。元に戻すと、引数名と説明の区切りが明確になります。</li>
+      <li>プロジェクト全体で確認するときは、TypeScript 用の ESLint 設定に <a href="https://tsdoc.org/pages/packages/eslint-plugin-tsdoc/">eslint-plugin-tsdoc</a> を登録し、<code>tsdoc/syntax</code> ルールを有効にします。</li>
+    </ol>
+    <p>自作ツールで解析する場合は、<code>@microsoft/tsdoc</code> の <code>TSDocParser</code> にコメント文字列を渡します。解析結果と診断は別々に取得できます。</p>
+    <div class="grid">
+      <div class="ve-code-block">
+        <pre><code>import { TSDocParser } from "@microsoft/tsdoc";
+
+// comment は /** から */ までを含む文字列
+const result = new TSDocParser().parseString(comment);
+console.log(result.docComment.params.count); // 上の例では 1
+console.log(result.log.messages);</code></pre>
+      </div>
+    </div>
+    <p>構文が正しくても、説明と実装が一致するとは限りません。空配列のような境界条件は、関数のテストでも確かめます。</p>
+  </section>
+  <footer>
+    <a href="https://github.com/microsoft/tsdoc">microsoft/tsdoc</a>
+    <a href="https://tsdoc.org/pages/spec/tag_kinds/">タグの分類</a>
+    <a href="https://github.com/microsoft/tsdoc/blob/main/api-demo/src/simpleDemo.ts">パーサーの公式サンプル</a>
+  </footer>
+</main>
+</body>
+</html>
