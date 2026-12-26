@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lusor — 実機の iPhone と Android アプリを、AI エージェントとコードから操作するツール群</title>
+  <meta name="description" content="lusor-ai/lusor の解説。スマホアプリの画面を Markdown で読み、操作する CLI・SDK・MCP。手元とクラウドの選び方、始め方、しくみ、コマンド、ref と seq、画面と動画の読み取り、iPhone の準備、App Skill と Kit、料金、安全のしくみ、ベンチマークの条件、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Lusor — 実機の iPhone と Android アプリを、AI エージェントとコードから操作するツール群">
+  <meta property="og:description" content="lusor-ai/lusor の解説。スマホアプリの画面を Markdown で読み、操作する CLI・SDK・MCP。手元とクラウドの選び方、始め方、しくみ、コマンド、ref と seq、画面と動画の読み取り、iPhone の準備、App Skill と Kit、料金、安全のしくみ、ベンチマークの条件、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/lusor.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Lusor — 実機の iPhone と Android アプリを、AI エージェントとコードから操作するツール群">
+  <meta name="twitter:description" content="lusor-ai/lusor の解説。スマホアプリの画面を Markdown で読み、操作する CLI・SDK・MCP。手元とクラウドの選び方、始め方、しくみ、コマンド、ref と seq、画面と動画の読み取り、iPhone の準備、App Skill と Kit、料金、安全のしくみ、ベンチマークの条件、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Parkinsans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.5 0.12 232);
+      --chart-2: oklch(0.6 0.13 55);
+      --chart-3: oklch(0.38 0.1 232);
+      --chart-4: oklch(0.62 0.09 170);
+      --chart-5: oklch(0.55 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #17456b;
+      --font-body: 'Parkinsans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Geist Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.1 228);
+        --chart-2: oklch(0.8 0.11 75);
+        --chart-3: oklch(0.88 0.06 228);
+        --chart-4: oklch(0.8 0.08 170);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #b5dcf5;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.5 0.12 232 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.1 228 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap .nw { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    kbd { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; padding: 1px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
+    h2 code { font-size: 1em; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Lusor</div>
+<a href="#overview">概要</a>
+<a href="#choose">使い方の選び方</a>
+<a href="#start">始め方</a>
+<a href="#flow">しくみ</a>
+<a href="#commands">CLI のコマンド</a>
+<a href="#interact">画面の操作</a>
+<a href="#reading">画面の読み方</a>
+<a href="#iphone">iPhone の準備</a>
+<a href="#skills">App Skill と Kit</a>
+<a href="#connect">AI アプリにつなぐ</a>
+<a href="#cloud">SDK とクラウド</a>
+<a href="#safety">安全のしくみ</a>
+<a href="#benchmark">ベンチマーク</a>
+<a href="#repo">リポジトリの構成</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Lusor</h1>
+<p class="subtitle">lusor-ai/lusor · TypeScript（CLI・SDK・エージェント）＋ Rust ＋ Objective-C（iPhone 用ランナー） · v0.7.9（2026-12-25） · 主に MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 概要：普段使いのスマホアプリを、エージェントやコードから読み、操作する</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">SCRAPE · CRAWL · INTERACT · RUN</span>
+<p class="hero-title"><strong>手順が決まっている操作はスクリプトで実行し、画面が想定と違うときだけ AI エージェントに任せる。</strong></p>
+<p>Lusor は、iPhone と Android のアプリを外から操作するツール群です。画面を Markdown で取り出す、一覧をたどって複数ページを読む、ボタンを押して文字を入れる、といった作業を CLI、SDK、MCP から行えます。</p>
+<p>iOS シミュレーターは自分でビルドしたアプリを試す場所です。Lusor が主に狙うのは、ストアから入れてログイン済みのアプリが載った実機です。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">3</div><div class="ve-kpi-card__label">使い方（手元・ペアリング・クラウド）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">38</div><div class="ve-kpi-card__label">確認済みの App Skill</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">5</div><div class="ve-kpi-card__label">実行できる Kit</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">2</div><div class="ve-kpi-card__label">対応 OS（Android・iPhone）</div></div>
+</div>
+<div class="ve-callout warn"><strong>オープンソース版とクラウド版は別物として読んでください。</strong>README が掲げるベンチマークの 116/116 は、クラウドの本番ビルドの結果です。このリポジトリの CLI は計測されていません。詳しくは<a href="#benchmark">ベンチマーク</a>にまとめました。</div>
+</section>
+
+<section id="choose" aria-labelledby="choose-title">
+<h2 class="sec-head" id="choose-title">02 — 使い方の選び方：まず手元の Android で試すのが最も手軽</h2>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th></th><th>手元の CLI</th><th>自分のスマホをペアリング</th><th>クラウドのスマホ</th></tr></thead>
+<tbody>
+<tr><td><strong>向いている場面</strong></td><td>試用、個人の自動化、開発</td><td>ログイン済みの自分のアプリを、AI アプリや API から使う</td><td>実機なしで並列に動かす。国や IP を選ぶ</td></tr>
+<tr><td><strong>Lusor アカウント</strong></td><td>不要</td><td>必要</td><td>必要</td></tr>
+<tr><td><strong>Android</strong></td><td><code>adb</code> が使えればよい（USB・Wi-Fi・エミュレーター）</td><td>Android 12 以降に Lusor Launcher を入れる</td><td>月 $40、または 1 分 20 クレジットの従量制</td></tr>
+<tr><td><strong>iPhone</strong></td><td>Mac と Xcode が必要</td><td>iOS 27 以降はパソコン不要（TestFlight ベータ）。iOS 17〜26 は Apple シリコンの Mac と Xcode が必要</td><td>月 $150（iOS 27 の仮想 iPhone）</td></tr>
+<tr><td><strong>AI の費用</strong></td><td>自分のモデル API キーで支払う</td><td>クレジット</td><td>クレジット</td></tr>
+<tr><td><strong>録画</strong></td><td><code>--record</code> を付けたときだけ。手元に保存</td><td>エージェントの実行は既定で録画</td><td>エージェントの実行は既定で録画</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">03 — 始め方：Android をつなぎ、設定画面を 1 枚読む</h2>
+<p>Node.js 22.19 以降か Bun と、<code>adb</code> を用意します。Bun の場合は、以下の <code>npx</code> を <code>bunx --bun</code> に読み替えてください。手順 1〜3 には、アカウントもモデルの API キーも要りません。</p>
+<ol class="steps">
+<li><h3>スマホが見えるか確かめる</h3>
+<p>USB デバッグを有効にしたスマホをつなぎ、一覧を出します。見つからないときは <code>npx lusor-ai doctor</code> が、足りないものと直し方を表示します。</p>
+<div class="ve-code-block"><pre><code>npx lusor-ai devices</code></pre></div></li>
+<li><h3>画面を Markdown で読む</h3>
+<div class="ve-code-block"><pre><code>npx lusor-ai scrape app://settings --formats markdown</code></pre></div>
+<p>結果は 1 つの JSON です。README の出力例では、<code>markdown</code> に設定項目の一覧、<code>metadata</code> に読んだ画面数や所要時間が入っています。</p></li>
+<li><h3>要素を選んでタップする</h3>
+<p>最初の呼び出しが返す <code>id</code> で操作を続けます。<code>ref</code> と <code>seq</code> には、<code>output</code> に出た値を入れてください。</p>
+<div class="ve-code-block"><pre><code>npx lusor-ai interact app://settings --direct '[{"type":"state"}]'
+
+npx lusor-ai interact --id "&lt;id&gt;" \
+  --direct '{"type":"tap","ref":"&lt;ref&gt;","seq":&lt;seq&gt;}' --formats markdown
+
+npx lusor-ai interact --id "&lt;id&gt;" --stop</code></pre></div></li>
+<li><h3>エージェントに頼む</h3>
+<p>ここからモデルの API キーが必要です。既定のモデルは <code>deepseek/deepseek-flash</code> で、<code>--model</code> で変えられます。</p>
+<div class="ve-code-block"><pre><code>export DEEPSEEK_API_KEY="sk-..."
+npx lusor-ai run "Open Settings and tell me which Android version this phone runs." --record</code></pre></div>
+<p><code>--record</code> を付けると、<code>recording.mp4</code> と <code>steps.json</code> が <code>./lusor-artifacts/sessions/&lt;session id&gt;/</code> に残ります。</p></li>
+</ol>
+</section>
+
+<section id="flow" aria-labelledby="flow-title">
+<h2 class="sec-head" id="flow-title">04 — しくみ：どの入口から来ても、同じ操作エンジンを通る</h2>
+<figure class="graph-example">
+<svg viewBox="0 0 960 400" role="img" aria-labelledby="flow-svg-title">
+<title id="flow-svg-title">Lusor の構成。CLI、SDK、MCP からの依頼は、自然文なら Pi のエージェントループへ、direct や code なら モデルを使わずに、どちらも InteractEngine へ届く。InteractEngine は Android の AdbDriver か iPhone の WdaDriver を通じてスマホを操作し、画面の状態を返す。</title>
+<defs><marker id="arr-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="150" width="160" height="90" rx="8"/><text x="90" y="188" text-anchor="middle">入口</text><text x="90" y="212" text-anchor="middle" class="small">CLI・SDK・MCP</text>
+<rect class="alt" x="250" y="30" width="210" height="90" rx="8"/><text x="355" y="68" text-anchor="middle">Pi のエージェント</text><text x="355" y="92" text-anchor="middle" class="small">モデルが次の操作を選ぶ</text>
+<rect x="250" y="270" width="210" height="90" rx="8"/><text x="355" y="308" text-anchor="middle">direct・code</text><text x="355" y="332" text-anchor="middle" class="small">エージェントを使わない</text>
+<rect class="fix" x="530" y="150" width="190" height="90" rx="8"/><text x="625" y="188" text-anchor="middle">InteractEngine</text><text x="625" y="212" text-anchor="middle" class="small">ref と seq を照合</text>
+<rect x="780" y="30" width="170" height="90" rx="8"/><text x="865" y="68" text-anchor="middle">Android</text><text x="865" y="92" text-anchor="middle" class="small">AdbDriver（adb）</text>
+<rect x="780" y="270" width="170" height="90" rx="8"/><text x="865" y="308" text-anchor="middle">iPhone</text><text x="865" y="332" text-anchor="middle" class="small">WdaDriver（WDA）</text>
+<path d="M90,150 L90,75 L246,75" marker-end="url(#arr-l)"/><text x="168" y="65" text-anchor="middle" class="edge-label">自然文の依頼</text>
+<path d="M90,240 L90,315 L246,315" marker-end="url(#arr-l)"/><text x="168" y="305" text-anchor="middle" class="edge-label">決まった手順</text>
+<path d="M460,75 L590,75 L590,146" marker-end="url(#arr-l)"/>
+<path d="M460,315 L590,315 L590,244" marker-end="url(#arr-l)"/>
+<path d="M720,180 L750,180 L750,75 L776,75" marker-end="url(#arr-l)"/>
+<path d="M720,210 L750,210 L750,315 L776,315" marker-end="url(#arr-l)"/>
+</svg>
+<figcaption>README と <code>docs/core/built-on-pi.mdx</code> の構成図をもとに簡略化して作図。SDK と MCP はクラウドを経由し、手元だけで完結するのは CLI です。クラウドでは、右側がクラウドのスマホかペアリング済みのスマホになります。</figcaption>
+</figure>
+<p>エージェントの土台は、コーディングエージェント用ランタイムの <a href="pi.html">Pi</a> です。Lusor は独自のループを作らず、スマホ用のツールと画面のガードを Pi の拡張として足しています。</p>
+<ul>
+<li><strong>操作は 1 列に並べる。</strong>スマホの画面は 1 つなので、タップや入力が同時に走らないよう順番に実行します。</li>
+<li><strong>エージェントが書いたスクリプトも検査する。</strong>エージェントが 1 回のツール呼び出しで複数の操作をまとめて書いても、1 つずつ同じフックを通ります。</li>
+<li><strong>古い画面は要約に置き換える。</strong>似た画面が履歴にたまるため、新しい読み取りだけを全文で残します。全履歴は <code>session.jsonl</code> に残ります。</li>
+</ul>
+</section>
+
+<section id="commands" aria-labelledby="commands-title">
+<h2 class="sec-head" id="commands-title">05 — CLI のコマンド：多くは <code>--cloud</code> を付けるとクラウドで動く</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>コマンド</th><th>内容</th><th>手元</th><th>クラウド</th></tr></thead>
+<tbody>
+<tr><td><code>devices</code></td><td>使えるスマホを一覧する</td><td>○</td><td>○</td></tr>
+<tr><td><code>run "&lt;依頼&gt;"</code></td><td>エージェントに自然文で頼む</td><td>○</td><td>○</td></tr>
+<tr><td><code>scrape &lt;address&gt;</code></td><td>1 ページを Markdown かスクリーンショットで返す</td><td>○</td><td>○</td></tr>
+<tr><td><code>crawl &lt;address&gt;</code></td><td>一覧の行を開き、その先のページも読む（手元は既定で 10 ページ、深さ 2 まで）</td><td>Android のみ（iPhone は動画だけ）</td><td>○</td></tr>
+<tr><td><code>interact</code></td><td>1 回の呼び出しごとに画面を操作する</td><td>○</td><td>○</td></tr>
+<tr><td><code>browser</code></td><td>Android の Chrome を Playwright から操作できるようにする</td><td>○</td><td>○</td></tr>
+<tr><td><code>map &lt;address&gt;</code></td><td>Lusor が把握している画面の一覧を返す。アプリは開かない</td><td>－</td><td>○</td></tr>
+<tr><td><code>search "&lt;語&gt;"</code></td><td>TikTok・Instagram・YouTube を検索して動画を見る</td><td>－</td><td>一部のワークスペース</td></tr>
+<tr><td><code>doctor</code></td><td>実行環境、接続、キーの有無を点検する</td><td>○</td><td>○</td></tr>
+<tr><td><code>init</code></td><td>AI アプリに Lusor の MCP サーバーを登録する</td><td colspan="2">共通</td></tr>
+</tbody></table></div>
+<p>クラウドの <code>scrape</code> と <code>crawl</code> は、<code>--formats video</code> と <code>--record</code> を受け付けません。</p>
+<p>アドレスは <code>app://settings/general/about</code> のように、アプリ名と画面名を小文字とハイフンでつなぎます。結果は標準出力に JSON で 1 つ、進行ログは標準エラーに出ます。終了コードは 0 が完了、1 が失敗、2 が実行前の拒否です。</p>
+</section>
+
+<section id="interact" aria-labelledby="interact-title">
+<h2 class="sec-head" id="interact-title">06 — 画面の操作：画面が変わっていたら、古い指定ではタップしない</h2>
+<p><code>interact</code> には 3 通りの指示の出し方があります。上から順に試し、足りなければ次に進むと費用を抑えられます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>指定</th><th>書くもの</th><th>手元でのモデル API キー</th></tr></thead>
+<tbody>
+<tr><td><code>--direct</code></td><td>タップや入力を並べた JSON</td><td>不要</td></tr>
+<tr><td><code>--code</code> · <code>--code-file</code></td><td><code>page.getByText()</code> など Playwright 風の JavaScript</td><td>不要</td></tr>
+<tr><td><code>--prompt</code></td><td>自然文の依頼</td><td>必要</td></tr>
+</tbody></table></div>
+<h3><code>ref</code> と <code>seq</code></h3>
+<p>画面を読むと、各要素に <code>e0</code>、<code>e1</code> といった <code>ref</code> が付き、読み取りそのものに <code>seq</code> という番号が付きます。タップするときは両方を渡します。その間に画面が変わっていれば、Lusor は何も押さずにエラーを返します。広告が差し込まれて行がずれ、隣のボタンを押す事故を防ぐ仕組みです。</p>
+<div class="ve-code-block"><pre><code>const snap = await page.snapshot();
+const target = snap.elements.find((el) =&gt; el.text === "Battery");
+try {
+  await page.tap({ ref: target.ref, seq: snap.seq });
+} catch (err) {
+  if (!String(err?.message ?? "").startsWith("StaleRefError:")) throw err;
+  const fresh = await page.snapshot();   <span class="c">// 読み直して、もう一度探す</span>
+  const updated = fresh.elements.find((el) =&gt; el.text === "Battery");
+  if (updated) await page.tap({ ref: updated.ref, seq: fresh.seq });
+}</code></pre></div>
+<ul>
+<li><code>--direct</code> の場合、エラーは <code>stale_ref</code> になり、新しい画面の情報も一緒に返ります。</li>
+<li>複数の操作を並べたときは、失敗した手より前の操作は実行済みです。最初からやり直さず、失敗した手だけを再試行します。</li>
+<li>要素の項目名は 2 つの方法で異なります。<code>--direct</code> の <code>state</code> は <code>class</code>・<code>frame</code>・<code>id</code>、<code>page.snapshot()</code> は <code>type</code>・<code>box</code>・<code>res</code> です。</li>
+<li>Playwright の全機能はありません。未対応のメソッドはエラーになりますが、<code>tap({ force: true })</code> のような未対応のオプションは、ほとんどが黙って無視されます。</li>
+<li><strong><code>--direct</code> と <code>--code</code> には、送信や支払いのボタンを止める検査が働きません。</strong>指定したボタンはそのまま押されます（<a href="#safety">安全のしくみ</a>）。</li>
+</ul>
+</section>
+
+<section id="reading" aria-labelledby="reading-title">
+<h2 class="sec-head" id="reading-title">07 — 画面の読み方：既定は UI ツリー、必要なら画像と動画</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th><code>--read</code></th><th>モデルに渡すもの</th><th>使いどころ</th></tr></thead>
+<tbody>
+<tr><td><code>tree</code>（手元の既定）</td><td>画面の部品を文字にしたもの</td><td>通常の画面。画像対応のモデルは不要</td></tr>
+<tr><td><code>hybrid</code></td><td>UI ツリーとスクリーンショット</td><td>色や絵柄など、文字だけではわからない画面</td></tr>
+<tr><td><code>screen</code></td><td>スクリーンショットだけ</td><td>画像だけで判断させたい画面。手元では、内部で UI ツリーを読めないとエージェントのタップが拒まれることがある</td></tr>
+</tbody></table></div>
+<p>クラウドの <code>scrape</code> は <code>hybrid</code> が既定で、<code>tree</code> は指定できません。手元の <code>scrape</code> と <code>crawl</code> は、<code>tree</code> で読む限りモデルのキーなしで動きます。</p>
+<h3>動画を読む</h3>
+<p><code>--formats video</code> を付けると、TikTok や YouTube ショートなどの動画を 4〜60 秒（既定 15 秒）録画し、投稿者、説明文、いいね数、場面、画面内の文字を返します。音声があれば文字起こしも付きます。</p>
+<div class="ve-code-block"><pre><code>export OPENAI_API_KEY="sk-..."
+npx lusor-ai crawl app://tiktok --formats video --limit 3 --prompt "Which product is shown?"</code></pre></div>
+<p><code>ffmpeg</code> と、画像を扱えるモデルが要ります。<code>OPENAI_API_KEY</code> だけを設定した場合は <code>gpt-4o-mini</code> と <code>whisper-1</code> を使います。<strong>手元の Android は映像だけで、音声は録れません。</strong>文字起こしが必要なら iPhone を使います。iPhone でも、画面配信（ReplayKit Broadcast）が始まり、アプリが音を出している間だけ録れます。</p>
+</section>
+
+<section id="iphone" aria-labelledby="iphone-title">
+<h2 class="sec-head" id="iphone-title">08 — iPhone を手元で使う：Mac でランナーをビルドする</h2>
+<p>Lusor は、Appium の WebDriverAgent（WDA）を改造したランナーを iPhone 側で動かし、HTTP で操作します。実機では Apple の開発チームによる署名も必要です。</p>
+<ol class="route">
+<li>Mac に Xcode と Rust を入れ、リポジトリを clone して、その直下で <code>bash apps/ios-wda/Scripts/build-denylist-lib.sh</code> を実行する。</li>
+<li><a href="https://github.com/lusor-ai/lusor/blob/main/apps/ios-wda/README.md">apps/ios-wda の README</a> の手順で、<code>xcodebuild build-for-testing</code> と <code>test-without-building</code> を順に実行する。</li>
+<li>USB 接続なら <code>iproxy 8100 8100</code> でポートを転送する。シミュレーターでは不要。</li>
+<li><code>npx lusor-ai devices --wda-url http://127.0.0.1:8100</code> で応答を確かめる。</li>
+</ol>
+<p>録画や動画の読み取りでは、ポート 9300（映像）、9301（アプリの音声）、9302（スクリーンショットの映像）も転送します。</p>
+<div class="ve-callout warn"><strong>ランナーには認証がありません。</strong>そのため既定で <code>127.0.0.1</code> だけに開き、共有 Wi-Fi や LAN のアドレスでは起動を拒みます。別のマシンから使うときは、USB の <code>iproxy</code> か SSH のポート転送を通します。</div>
+</section>
+
+<section id="skills" aria-labelledby="skills-title">
+<h2 class="sec-head" id="skills-title">09 — App Skill と Kit：アプリの歩き方と、完成した作業手順</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th></th><th>App Skill（<code>skills/</code>）</th><th>Kit（<code>kits/</code>）</th></tr></thead>
+<tbody>
+<tr><td>中身</td><td>1 つのアプリの案内書。部品の場所、通る手順、はまりやすい点</td><td>目的別の実行プログラム。手順書、<code>run.ts</code>、出力の JSON Schema、出力例</td></tr>
+<tr><td>使う人</td><td>エージェントが読む</td><td>人やプログラムが実行する</td></tr>
+<tr><td>例</td><td>Gmail、Slack、Instagram、Google マップ、設定</td><td>価格比較、宿探し、購入手続きのテスト</td></tr>
+</tbody></table></div>
+<div class="ve-code-block"><pre><code>npx skills add lusor-ai/lusor   <span class="c"># コーディングエージェントにまとめて入れる</span></code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>Kit</th><th>すること</th><th>止まる場所</th></tr></thead>
+<tbody>
+<tr><td><code>mobile-qa-checkout</code></td><td>デモ用ショップで購入手続きを進め、金額を読む</td><td>注文確定（Finish）の手前</td></tr>
+<tr><td><code>amazon-price-compare</code></td><td>価格、評価、新品と中古の出品を集める</td><td>読み取りだけ</td></tr>
+<tr><td><code>airbnb-stay-finder</code></td><td>1 泊の上限額以下の宿を並べる</td><td>読み取りだけ</td></tr>
+<tr><td><code>tiktok-video-research</code></td><td>動画の説明文、反応、要点を集める</td><td>読み取りだけ</td></tr>
+<tr><td><code>authenticated-purchase</code></td><td>ログインして購入する</td><td>注文前に人へ承認を求める</td></tr>
+</tbody></table></div>
+<p>Kit の <code>run.ts</code> は <code>@lusor/sdk</code> を使うため、Lusor の API キーと、ワークスペースに接続したスマホが必要です。<code>skills-unverified/</code> には、コミュニティから届いた確認前の Skill が 26 件あります。Lusor のエージェントはこのフォルダを読み込みません。</p>
+</section>
+
+<section id="connect" aria-labelledby="connect-title">
+<h2 class="sec-head" id="connect-title">10 — AI アプリにつなぐ：MCP サーバーを登録する</h2>
+<p>Claude、ChatGPT、Cursor、Codex などから使う場合は、クラウドの MCP サーバー <code>https://mcp.lusor.ai/mcp</code> を登録します。Lusor のアカウントでログインするので、設定ファイルに API キーは残りません。</p>
+<div class="ve-code-block"><pre><code><span class="c"># 変更内容を先に確認してから書き込む</span>
+npx lusor-ai init --dry-run
+npx lusor-ai init
+
+<span class="c"># Claude Code に直接登録する場合</span>
+claude mcp add --transport http lusor https://mcp.lusor.ai/mcp</code></pre></div>
+<p><code>init</code> が設定できるのは Claude Code、Cursor、Codex、Pi の 4 つです。ログイン（OAuth）で使えるツールは 19 個で、スマホの購入・削除・初期化はできません。API キーでつなぐと 26 個になり、これらも可能になります。普段の利用にはログイン方式を選んでください。</p>
+<p>Pi では拡張の <code>@lusor/pi-phone-use</code> も使えます。こちらは手元につないだスマホも操作できます。</p>
+</section>
+
+<section id="cloud" aria-labelledby="cloud-title">
+<h2 class="sec-head" id="cloud-title">11 — SDK とクラウド：コードから呼び、上限額を付ける</h2>
+<div class="ve-code-block"><pre><code>import Lusor from "@lusor/sdk";
+
+const lusor = new Lusor({ apiKey: process.env.LUSOR_API_KEY! });
+
+const task = await lusor.agent({
+  prompt: "Open Settings, open About, and read the OS version and model.",
+  maxCredits: 100,
+  schema: {
+    type: "object",
+    properties: { version: { type: "string" }, model: { type: "string" } },
+    required: ["version", "model"],
+  },
+});
+console.log(task.status, task.data);</code></pre></div>
+<p><code>maxCredits</code> を省くと上限は 10,000 クレジットです。Python 版の SDK（<code>lusor</code>）もあります。クラウドだけの機能は次のとおりです。</p>
+<ul>
+<li><strong>Vault</strong>：パスワードを保存し、名前だけをエージェントに渡す。1Password とも連携する。</li>
+<li><strong>電話番号とメール</strong>：米国の番号で SMS を、専用アドレスでメールを受け取る。</li>
+<li><strong>通信と位置</strong>：出口の国や IP、GPS、タイムゾーンを選ぶ。</li>
+<li><strong>Live View と承認待ち</strong>：画面を見守り、エージェントの質問に答える。</li>
+</ul>
+<h3>料金（2026-12-26 時点のリポジトリ内文書）</h3>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>プラン</th><th class="r">月額</th><th class="r">クレジット／月</th><th class="r">接続台数</th><th class="r">クラウドのスマホの利用時間（分／月）</th></tr></thead>
+<tbody>
+<tr><td>Free</td><td class="r">$0</td><td class="r">1,000</td><td class="r">1</td><td class="r">60</td></tr>
+<tr><td>Hobby</td><td class="r">$20</td><td class="r">20,000</td><td class="r">5</td><td class="r">750</td></tr>
+<tr><td>Pro</td><td class="r">$100</td><td class="r">100,000</td><td class="r">25</td><td class="r">4,500</td></tr>
+<tr><td>Power</td><td class="r">$200</td><td class="r">200,000</td><td class="r">100</td><td class="r">9,000</td></tr>
+<tr><td>Scale</td><td class="r">$475</td><td class="r">500,000</td><td class="r">250</td><td class="r">24,000</td></tr>
+<tr><td>Business</td><td class="r">$940</td><td class="r">1,000,000</td><td class="r">500</td><td class="r">48,000</td></tr>
+</tbody></table></div>
+<p>クラウドのスマホの月額は、プランとは別にかかります。利用時間や通信量の超過分をクレジットで払う Overages は、Free では既定で無効、<strong>有料プランでは既定で有効</strong>です。契約前に<a href="https://lusor.ai/pricing">公式の料金ページ</a>で最新の額を確かめてください。</p>
+</section>
+
+<section id="safety" aria-labelledby="safety-title">
+<h2 class="sec-head" id="safety-title">12 — 安全のしくみ：コードで止まるものと、モデル任せのものがある</h2>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>対象</th><th>動き</th><th>強制力</th></tr></thead>
+<tbody>
+<tr><td>パスコード・Face ID</td><td><code>scrape</code> などが画面を読む途中で現れたら、割り込みとして扱い、入力しない</td><td>コード</td></tr>
+<tr><td><code>ref</code> を指定した操作</td><td>画面が変わっていれば実行しない。座標や文字で指定した操作は対象外</td><td>コード</td></tr>
+<tr><td>送信・投稿・支払いのボタン</td><td>エージェントが押す前に、画面の宛先が依頼と合うかを照合し、確認できなければ <code>destination_unconfirmed</code> で拒む</td><td>照合の実行はコード、<strong>合うかどうかの判定はモデル</strong></td></tr>
+<tr><td>危険なシェルコマンド</td><td>共有ライブラリの拒否リストが、削除、権限の昇格、再起動、初期化などを拒む</td><td>コード</td></tr>
+<tr><td>費用</td><td>クラウドの <code>agent()</code> は <code>maxCredits</code> で止まる</td><td>コード</td></tr>
+<tr><td>人への承認依頼</td><td>エージェントが <code>request_human</code> を呼び、<code>awaiting_human</code> で待つ（クラウドの機能）</td><td><strong>モデルが指示に従うかどうか次第</strong></td></tr>
+</tbody></table></div>
+<p>送信ボタンの検出は、英語、日本語、韓国語、中国語などの単語と、モデル自身の「取り消せない操作」という申告を組み合わせています。照合するのは宛先だけです。宛先が合っていれば、支払いでも人の許可を求めずに進みます。</p>
+<div class="ve-callout warn"><strong>この照合は <code>--direct</code> と <code>--code</code> には働きません。</strong>モデルを使わない実行では、送信や購入のボタンもそのまま押されます。スクリプトは、確定ボタンの手前で終わるように書いてください。</div>
+<p>手元の CLI には、エージェントの質問に答えて続きを実行させる連絡経路が組み込まれていません。承認を挟む作業は、クラウドで行うか、手元では手前までの操作に分けます。</p>
+<div class="ve-callout warn"><strong>「注文前に必ず確認して」と頼んでも、確実には止まりません。</strong>公式文書も、承認依頼は強制的なブロックではないと書いています。支払いを扱うときは、使わせる <code>secrets</code> を絞り、<code>maxCredits</code> を付け、画面を見ながら動かしてください。<code>secrets</code> を省くと、保存済みの秘密情報すべてが使える状態になります。不要なら <code>secrets: []</code> を渡します。</div>
+</section>
+
+<section id="benchmark" aria-labelledby="benchmark-title">
+<h2 class="sec-head" id="benchmark-title">13 — ベンチマーク：116/116 はクラウド本番ビルドの自己申告値</h2>
+<p>AndroidWorld は Google Research が公開している、Android アプリを使った 116 の課題です。Lusor は 2026-11-09 に実行した結果を公開しています。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>項目</th><th>結果</th></tr></thead>
+<tbody>
+<tr><td>Mobilerun 版の採点プログラム</td><td>116 / 116</td></tr>
+<tr><td>Google のオリジナルの採点プログラム</td><td>114 / 116</td></tr>
+<tr><td>1 課題の所要時間（中央値）</td><td>48.2 秒</td></tr>
+<tr><td>モデル費用（全 116 課題）</td><td>$2.95</td></tr>
+<tr><td>モデル</td><td>DeepSeek V4.1 Flash（低い推論量）</td></tr>
+</tbody></table></div>
+<p>数字を使う前に、Lusor 自身が書いている次の条件を確認してください。</p>
+<ul>
+<li>対象は当時の本番ビルドです。オープンソースの CLI と手元の実行環境は計測していません。</li>
+<li>各課題は 1 回だけ実行しました。</li>
+<li>課題ごとの操作回数の上限は適用していません。116 のうち 22 の課題で上限を超えました。</li>
+<li>第三者の検証は受けていません。代わりに全課題の動画と手順を公開しています。実行に使ったプログラムは非公開です。</li>
+</ul>
+</section>
+
+<section id="repo" aria-labelledby="repo-title">
+<h2 class="sec-head" id="repo-title">14 — リポジトリの構成</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>場所</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>packages/cli</code></td><td><code>lusor-ai</code> コマンド（npm 版は 0.2.9。リポジトリのタグとは別の番号）</td></tr>
+<tr><td><code>packages/local</code></td><td>Android と iPhone のドライバー、<code>InteractEngine</code>、送信ボタンの検出</td></tr>
+<tr><td><code>packages/sdk</code> · <code>sdk-python</code></td><td>クラウド API の TypeScript・Python クライアント</td></tr>
+<tr><td><code>packages/format</code></td><td>画面の部品を、モデル向けの短い文字列に変える</td></tr>
+<tr><td><code>packages/pi</code></td><td>Pi 用の拡張</td></tr>
+<tr><td><code>apps/agent-service</code></td><td>エージェント本体。既定のモデルは <code>config.toml</code> で変える</td></tr>
+<tr><td><code>apps/ios-wda</code></td><td>iPhone 用ランナー（BSD-3-Clause）</td></tr>
+<tr><td><code>crates/</code></td><td>Rust 版の CLI とドライバー。単体で動くのは機器の操作と診断。<code>run</code> や <code>scrape</code> は JavaScript 版への引き渡し設定が要る</td></tr>
+<tr><td><code>experimental/lusor-blood</code></td><td><a href="blood.html">Blood</a> への実験的な移植</td></tr>
+<tr><td><code>integrations/</code> · <code>examples/</code></td><td>n8n、Dify、Raycast などとの連携と、各エージェント SDK の使用例</td></tr>
+</tbody></table></div>
+<p>ソースから動かすときは Bun を使い、<code>packages/local</code>、<code>apps/agent-service</code> の順に依存関係を入れます。</p>
+<div class="ve-code-block"><pre><code>git clone https://github.com/lusor-ai/lusor.git
+cd lusor
+(cd packages/local &amp;&amp; bun install) &amp;&amp; (cd apps/agent-service &amp;&amp; bun install)
+cd apps/agent-service
+bun run src/lusor-local.ts devices</code></pre></div>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">15 — 注意点</h2>
+<ul>
+<li><strong>手元で動かしても、画面の内容は外に出ます。</strong>録画ファイルは Lusor に送られませんが、エージェントの実行中は画面の文字や画像が、設定したモデルの提供元に届きます。個人情報の出る画面では、キー不要の <code>scrape</code> や <code>--direct</code> を使うか、送信先を選んでください。</li>
+<li><strong>アプリの規約は利用者の責任です。</strong>README は、使う権利のあるアカウントとアプリだけを対象にし、各アプリの規約に従うよう求めています。自動操作やデータ収集を禁じるサービスもあります。</li>
+<li><strong>README と中身が一致しない箇所があります。</strong>確認したコミットでは、README が紹介する Kit <code>social-trend-to-mobile-action</code> は <code>kits/</code> にありません。ライセンス欄にある <code>apps/android-engine</code> と <code>apps/android-app</code>（AGPL-3.0）も含まれていません。</li>
+<li><strong>手元とクラウドでは機能が違います。</strong><code>map</code>、<code>search</code>、Vault、承認待ちの API はクラウド側の機能です。</li>
+<li><strong>変化が速いプロジェクトです。</strong>12 月 22〜25 日の 4 日間で v0.7.5 から v0.7.9 まで出ています。スクリプトに組み込むなら <code>npx lusor-ai@0.2.9</code> のように版を固定してください。</li>
+</ul>
+<p>自分が開発しているアプリの動作確認が目的なら、<a href="agent-device.html">agent-device</a> も候補です。Lusor の README も、自社アプリの QA が中心ならそちらを勧めています。</p>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">出典</h2>
+<ul>
+<li><a href="https://github.com/lusor-ai/lusor">lusor-ai/lusor</a> の README.md、CHANGELOG.md、NOTICE、onboarding.md</li>
+<li><code>packages/cli/README.md</code>、<code>apps/agent-service/README.md</code>、<code>apps/ios-wda/README.md</code>、<code>packages/pi/README.md</code>、<code>kits/README.md</code>、<code>skills/README.md</code></li>
+<li><code>docs/core/built-on-pi.mdx</code>、<code>docs/core/local-cli.mdx</code>、<code>docs/core/safety-and-human-approvals.mdx</code>、<code>docs/interact/code.mdx</code>、<code>docs/phones/personal-vs-cloud.mdx</code>、<code>docs/help/plans-and-credits.mdx</code>、<code>docs/billing/credits-and-minutes.mdx</code>、<code>docs/benchmarks/</code></li>
+<li><code>packages/local/src/send-guard.ts</code>、<code>apps/agent-service/src/extensions/mobile-use/send.ts</code>、<code>apps/agent-service/config.toml</code></li>
+<li><a href="https://docs.lusor.ai">公式ドキュメント</a></li>
+</ul>
+<p class="source-note">確認日 2026-12-26、コミット <a href="https://github.com/lusor-ai/lusor/commit/e15d15f">e15d15f</a>（v0.7.9 の 33 コミット後）。ソースと文書を読んでまとめたもので、CLI の実行、実機での操作、ベンチマークの再計測はしていない。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
