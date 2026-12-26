@@ -3,23 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>agent-device — AI エージェント向けモバイル・デバイス自動化 CLI</title>
-  <meta name="description" content="callstackincubator/agent-device の概要・アーキテクチャ・CLI ワークフロー。iOS/Android/TV/デスクトップ上の実アプリを AI エージェントが検証・操作するためのツール。">
+  <title>agent-device — AI エージェントが動いているアプリを操作して確かめるためのデバイス層</title>
+  <meta name="description" content="callstack/agent-device の解説。iOS、Android、TV、デスクトップ、Web のアプリを AI エージェントが操作、検証するための CLI、MCP サーバー、Node.js API。導入手順、基本ループ、ref とセレクタ、仕組み、対応プラットフォーム、セッション、証跡、リプレイ、クラウド、セキュリティ、0.22 への移行、注意点。">
   <!-- Unfurl: Open Graph -->
   <meta property="og:type" content="article">
   <meta property="og:locale" content="ja_JP">
-  <meta property="og:title" content="agent-device — AI エージェント向けモバイル・デバイス自動化 CLI">
-  <meta property="og:description" content="callstackincubator/agent-device の概要・アーキテクチャ・CLI ワークフロー。iOS/Android/TV/デスクトップ上の実アプリを AI エージェントが検証・操作するためのツール。">
+  <meta property="og:title" content="agent-device — AI エージェントが動いているアプリを操作して確かめるためのデバイス層">
+  <meta property="og:description" content="callstack/agent-device の解説。iOS、Android、TV、デスクトップ、Web のアプリを AI エージェントが操作、検証するための CLI、MCP サーバー、Node.js API。導入手順、基本ループ、ref とセレクタ、仕組み、対応プラットフォーム、セッション、証跡、リプレイ、クラウド、セキュリティ、0.22 への移行、注意点。">
   <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/agent-device.html">
   <!-- Unfurl: Twitter Card -->
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="agent-device — AI エージェント向けモバイル・デバイス自動化 CLI">
-  <meta name="twitter:description" content="callstackincubator/agent-device の概要・アーキテクチャ・CLI ワークフロー。iOS/Android/TV/デスクトップ上の実アプリを AI エージェントが検証・操作するためのツール。">
+  <meta name="twitter:title" content="agent-device — AI エージェントが動いているアプリを操作して確かめるためのデバイス層">
+  <meta name="twitter:description" content="callstack/agent-device の解説。iOS、Android、TV、デスクトップ、Web のアプリを AI エージェントが操作、検証するための CLI、MCP サーバー、Node.js API。導入手順、基本ループ、ref とセレクタ、仕組み、対応プラットフォーム、セッション、証跡、リプレイ、クラウド、セキュリティ、0.22 への移行、注意点。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@400;500&family=Kumbh+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    /* ============ THEME (Spell UI tokens + Source Serif / rust–sage) ============ */
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
     :root {
       --radius: 0.625rem;
       --radius-sm: calc(var(--radius) - 4px);
@@ -43,15 +43,15 @@
       --border: oklch(0.922 0 0);
       --input: oklch(0.922 0 0);
       --ring: oklch(0.708 0 0);
-      --chart-1: oklch(0.646 0.222 41.116);
-      --chart-2: oklch(0.55 0.08 145);
-      --chart-3: oklch(0.398 0.07 227.392);
-      --chart-4: oklch(0.828 0.189 84.429);
-      --chart-5: oklch(0.769 0.188 70.08);
+      --chart-1: oklch(0.5 0.15 41);
+      --chart-2: oklch(0.5 0.08 145);
+      --chart-3: oklch(0.4 0.12 41);
+      --chart-4: oklch(0.62 0.09 170);
+      --chart-5: oklch(0.55 0.15 25);
       --code-bg: var(--muted);
       --code-text: #5c3d2e;
-      --font-body: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-      --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+      --font-body: 'Kumbh Sans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Intel One Mono', 'SF Mono', Consolas, monospace;
       --bg: var(--background);
       --surface: var(--card);
       --surface2: var(--muted);
@@ -78,11 +78,11 @@
         --border: oklch(1 0 0 / 10%);
         --input: oklch(1 0 0 / 15%);
         --ring: oklch(0.556 0 0);
-        --chart-1: oklch(0.72 0.17 55);
-        --chart-2: oklch(0.62 0.1 145);
-        --chart-3: oklch(0.488 0.243 264.376);
-        --chart-4: oklch(0.769 0.188 70.08);
-        --chart-5: oklch(0.645 0.246 16.439);
+        --chart-1: oklch(0.77 0.13 55);
+        --chart-2: oklch(0.76 0.1 145);
+        --chart-3: oklch(0.86 0.08 60);
+        --chart-4: oklch(0.8 0.08 170);
+        --chart-5: oklch(0.75 0.14 25);
         --code-bg: #0f0f0f;
         --code-text: #f0c090;
         --bg: var(--background);
@@ -95,49 +95,45 @@
 
     /* ============ Spell UI static ============ */
     .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
-    .ve-card--elevated { background: var(--accent); color: var(--accent-foreground); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); }
-    .ve-card--recessed { background: var(--muted); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04); }
     .ve-card--hero {
-      background: color-mix(in oklch, var(--card) 90%, var(--chart-1) 10%);
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-      border-color: color-mix(in oklch, var(--border) 60%, var(--chart-1) 40%);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
     }
     @media (prefers-color-scheme: dark) {
       .ve-card--hero {
-        background: color-mix(in oklch, var(--card) 88%, var(--chart-1) 12%);
-        border-color: color-mix(in oklch, var(--border) 70%, var(--chart-1) 30%);
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
       }
     }
-    .ve-section-label { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 600; line-height: 1; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; color: var(--muted-foreground); font-family: var(--font-mono); }
-    .ve-section-label .ve-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--chart-1); }
-    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 24rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
     .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
-    .ve-code-block code { font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
-    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
     .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
     .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
-    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); font-family: var(--font-mono); font-size: 0.75rem; }
-    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .ve-table-wrap tbody tr:hover { background: color-mix(in oklch, var(--border) 80%, transparent); }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
     .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
-    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 1.75rem; line-height: 1.1; font-weight: 700; font-family: var(--font-mono); }
-    .ve-kpi-card__label { font-size: 0.625rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-foreground); margin-top: 0.375rem; font-family: var(--font-mono); }
-    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; font-size: 0.8125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
     .ve-callout strong { color: var(--foreground); font-weight: 600; }
-    .ve-callout code { font-family: var(--font-mono); font-size: 0.6875rem; background: oklch(0.646 0.222 41.116 / 0.12); color: var(--chart-1); padding: 1px 5px; border-radius: var(--radius-sm); }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
 
     /* ============ Reset + base ============ */
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       background: var(--bg);
-      background-image: radial-gradient(ellipse at 20% 0%, oklch(0.646 0.222 41.116 / 0.07) 0%, transparent 55%);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.5 0.15 41 / 0.06) 0%, transparent 50%);
       color: var(--text);
       font-family: var(--font-body);
       padding: 40px;
       min-height: 100vh;
+      line-height: 1.7;
     }
     @media (prefers-color-scheme: dark) {
-      body { background-image: radial-gradient(ellipse at 20% 0%, oklch(0.72 0.17 55 / 0.1) 0%, transparent 55%); }
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.77 0.13 55 / 0.07) 0%, transparent 50%); }
     }
 
     /* ============ Wrap + TOC ============ */
@@ -149,8 +145,8 @@
     }
     .toc::-webkit-scrollbar { width: 3px; }
     .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
-    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
-    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; font-family: var(--font-mono); }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
     .toc a:hover { color: var(--text); background: var(--surface2); }
     .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
     @media (max-width: 1000px) {
@@ -169,343 +165,441 @@
       .sec-head { scroll-margin-top: 52px; }
     }
 
+    /* ============ Typography ============ */
     h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
-    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; font-family: var(--font-mono); }
-    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); scroll-margin-top: 24px; }
-    .sec-head:first-of-type { margin-top: 0; }
-    h3 { font-size: 1rem; font-weight: 600; margin: 1.25rem 0 0.5rem; color: var(--text); }
-    p { font-size: 0.9375rem; line-height: 1.65; margin-bottom: 0.75rem; }
-    ul { margin: 0 0 1rem; padding-left: 1.5rem; }
-    li { margin-bottom: 0.35rem; font-size: 0.9375rem; line-height: 1.6; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
     a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
-    a:hover { color: var(--chart-2); }
-    .ve-code-block { margin: 1rem 0; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
     code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
 
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
     .kpi-row .ve-kpi-card { min-width: 0; }
-    @media (max-width: 640px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
-
-    .mermaid-wrap {
-      position: relative; border: 1px solid var(--border); border-radius: var(--radius-lg);
-      background: var(--card); overflow: hidden; margin: 1rem 0;
-    }
-    .mermaid-controls {
-      position: absolute; top: 8px; right: 10px; display: flex; gap: 4px; z-index: 10;
-    }
-    .mermaid-controls button {
-      background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm);
-      width: 26px; height: 26px; font-family: var(--font-mono); font-size: 13px; color: var(--text-dim);
-      cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s;
-    }
-    .mermaid-controls button:hover { background: var(--border); color: var(--text); }
-    .mermaid-viewport {
-      overflow: hidden; cursor: grab; padding: 1.5rem; display: flex; justify-content: center; min-height: 280px;
-    }
-    .mermaid-viewport:active { cursor: grabbing; }
-    .mermaid-inner { transform-origin: center top; }
-    .mermaid { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap .nw { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    kbd { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; padding: 1px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
+    h2 code { font-size: 1em; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
 
     @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    .ve-card { animation: fadeUp 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 0.05s); }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
   </style>
 </head>
 <body>
+<a class="skip-link" href="#main">本文へ移動</a>
 <div class="wrap">
-  <nav class="toc" id="toc">
-    <div class="toc-title">目次</div>
-    <a href="#overview">概要</a>
-    <a href="#architecture">アーキテクチャ</a>
-    <a href="#modules">モジュール構成</a>
-    <a href="#usage">使い方</a>
-    <a href="#entrypoints">エントリポイント</a>
-    <a href="#links">参考リンク</a>
-  </nav>
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">agent-device</div>
+<a href="#overview">概要</a>
+<a href="#start">始め方</a>
+<a href="#loop">基本ループ</a>
+<a href="#targets">ref とセレクタ</a>
+<a href="#architecture">仕組み</a>
+<a href="#platforms">対応プラットフォーム</a>
+<a href="#agents">エージェントへの接続</a>
+<a href="#sessions">セッションと占有</a>
+<a href="#evidence">証跡とデバッグ</a>
+<a href="#replay">リプレイ</a>
+<a href="#remote">リモートとクラウド</a>
+<a href="#security">セキュリティ</a>
+<a href="#upgrade">0.22 への移行</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>agent-device</h1>
+<p class="subtitle">callstack/agent-device · TypeScript · Node.js 22.12 以降（Web の操作は 24 以降） · v0.22.4（2026-12-12） · MIT</p>
 
-  <div class="main">
-  <h1>agent-device</h1>
-  <p class="subtitle">callstackincubator/agent-device · v0.16.14 · Node.js 22+ · MIT</p>
-
-  <section id="overview" class="sec-head">1 — 概要</section>
-  <div class="ve-card ve-card--hero" style="--i:0">
-    <span class="ve-section-label"><span class="ve-dot"></span> 何をする CLI か</span>
-    <p><strong>agent-device</strong> は、iOS・Android・TV・デスクトップ上の<strong>実アプリ</strong>を AI コーディングエージェントが検証・操作するためのデバイス自動化 CLI。コンパクトなアクセシビリティスナップショット、セマンティック ref（<code>@e1</code> など）、必要時だけの証跡収集で、トークン効率のよいフィードバックループを提供する。</p>
-    <div class="kpi-row">
-      <div class="ve-kpi-card"><span class="ve-kpi-card__value">4+</span><span class="ve-kpi-card__label">プラットフォーム</span></div>
-      <div class="ve-kpi-card"><span class="ve-kpi-card__value">@e*</span><span class="ve-kpi-card__label">スナップショット ref</span></div>
-      <div class="ve-kpi-card"><span class="ve-kpi-card__value">MCP</span><span class="ve-kpi-card__label">エージェント連携</span></div>
-      <div class="ve-kpi-card"><span class="ve-kpi-card__value">.ad</span><span class="ve-kpi-card__label">リプレイ脚本</span></div>
-    </div>
-    <p>ネイティブ iOS/Android、Expo・Flutter・React Native アプリを対象に、シミュレータ・エミュレータ・実機・macOS/Linux デスクトップで動作する。Vercel の <a href="https://github.com/vercel-labs/agent-browser" target="_blank" rel="noopener">agent-browser</a> が Web 向けなのに対し、agent-device はモバイル・TV・デスクトップ向けの同型ツール。</p>
-  </div>
-  <div class="ve-card ve-card--recessed" style="--i:1; margin-top:1rem">
-    <span class="ve-section-label"><span class="ve-dot"></span> 主な能力</span>
-    <ul>
-      <li><strong>Inspect</strong> — コンパクトな a11y スナップショット、<code>@e3</code> 形式の ref、セレクタ、React Native コンポーネントツリー</li>
-      <li><strong>Interact</strong> — アプリ起動、タップ、入力、スクロール、ジェスチャ、待機、アサート、アラート処理、セッション終了</li>
-      <li><strong>Capture</strong> — スクリーンショット、動画、ログ、トレース、ネットワーク、パフォーマンス、クラッシュ文脈、React プロファイル</li>
-      <li><strong>Replay</strong> — 探索的操作を <code>.ad</code> 脚本として記録し、ローカル・CI で e2e チェックに再利用</li>
-    </ul>
-  </div>
-
-  <section id="architecture" class="sec-head">2 — アーキテクチャ</section>
-  <div class="ve-card" style="--i:0">
-    <span class="ve-section-label"><span class="ve-dot"></span> リクエスト経路</span>
-    <p>CLI・MCP・Node.js クライアントは共通の <strong>Daemon</strong> にセッション付きコマンドを送る。Daemon は <strong>Command dispatch</strong> と <strong>Interactor</strong> を介して各プラットフォーム backend に委譲する。</p>
-    <div class="mermaid-wrap">
-      <div class="mermaid-controls">
-        <button id="zoomIn" title="拡大">+</button>
-        <button id="zoomOut" title="縮小">−</button>
-        <button id="zoomReset" title="リセット">⟳</button>
-      </div>
-      <div class="mermaid-viewport" id="mermaidViewport">
-        <div class="mermaid-inner" id="mermaidInner">
-          <pre class="mermaid">
-flowchart TD
-  Agent["AI Agent"]
-  CLI["agent-device CLI"]
-  MCP["MCP Server"]
-  Node["Node.js Client"]
-  Daemon["Daemon\n(session + HTTP)"]
-  Dispatch["Dispatch / Interactor"]
-  iOS["XCTest Runner\n(iOS / tvOS)"]
-  Android["ADB +\nSnapshot Helper"]
-  Mac["macOS Helper"]
-  Linux["AT-SPI\n(Linux desktop)"]
-
-  Agent --> CLI
-  Agent --> MCP
-  Agent --> Node
-  CLI --> Daemon
-  MCP --> Daemon
-  Node --> Daemon
-  Daemon --> Dispatch
-  Dispatch --> iOS
-  Dispatch --> Android
-  Dispatch --> Mac
-  Dispatch --> Linux
-
-  classDef entryCls fill:#fff4e6,stroke:#c2410c,color:#1c1917,rx:6
-  classDef coreCls fill:#ecfdf5,stroke:#15803d,color:#1c1917,rx:6
-  classDef platCls fill:#f0f9ff,stroke:#0369a1,color:#1c1917,rx:6
-  class Agent,CLI,MCP,Node entryCls
-  class Daemon,Dispatch coreCls
-  class iOS,Android,Mac,Linux platCls
-          </pre>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="ve-card ve-card--elevated" style="--i:1; margin-top:1rem">
-    <span class="ve-section-label"><span class="ve-dot"></span> エージェントの基本ループ</span>
-    <p>スキルおよび CLI の <code>help workflow</code> が正。典型フローは次のとおり。</p>
-    <div class="ve-code-block">
-      <pre><code>open → snapshot -i → get / is / find / press / fill / scroll / wait → verify → close</code></pre>
-    </div>
-    <p>スナップショットは画面上の要素に <code>@e1</code>、<code>@e2</code> などの ref を付与する。最新スナップショットの ref は即操作可能。スクロールや画面遷移後は新しいスナップショットを取得する。</p>
-  </div>
-  <div class="ve-card ve-card--recessed" style="--i:2; margin-top:1rem">
-    <span class="ve-section-label"><span class="ve-dot"></span> ドメイン用語（抜粋）</span>
-    <div class="ve-table-wrap">
-      <table>
-        <thead>
-          <tr><th>用語</th><th>意味</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>Session</code></td><td>選択したターゲットと開いたアプリ／サーフェスを Daemon が保持する状態</td></tr>
-          <tr><td><code>Interactor</code></td><td>コマンド dispatch とプラットフォーム挙動の間のセマンティック境界</td></tr>
-          <tr><td><code>Command surface</code></td><td>CLI・Node.js・MCP・batch で共有する公開コマンドのカタログとメタデータ</td></tr>
-          <tr><td><code>Provider</code></td><td>デバイス／runner／ホストツール実行を差し替える request-scoped アダプタ（統合テスト用）</td></tr>
-          <tr><td><code>Target</code></td><td>mobile / tv / desktop など、自動化対象の選択先</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <section id="modules" class="sec-head">3 — モジュール構成</section>
-  <div class="ve-card" style="--i:0">
-    <span class="ve-section-label"><span class="ve-dot"></span> リポジトリ内の主要ディレクトリ</span>
-    <div class="ve-table-wrap">
-      <table>
-        <thead>
-          <tr><th>パス</th><th>役割</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>src/cli.ts</code>・<code>bin/agent-device.mjs</code></td><td>CLI エントリ。トピック別 <code>help</code>（workflow / debugging / replay 等）</td></tr>
-          <tr><td><code>src/daemon/</code></td><td>HTTP サーバ、セッションストア、リクエストルータ、ハンドラ群</td></tr>
-          <tr><td><code>src/commands/</code></td><td>公開コマンド定義、CLI grammar、コマンドメタデータ</td></tr>
-          <tr><td><code>src/core/</code></td><td>dispatch、Interactor、capabilities、バッチ処理</td></tr>
-          <tr><td><code>src/platforms/</code></td><td>iOS・Android・Linux・macOS の platform module</td></tr>
-          <tr><td><code>src/mcp/</code></td><td>MCP サーバ（<code>io.github.callstackincubator/agent-device</code>）</td></tr>
-          <tr><td><code>src/client.ts</code></td><td>型付き Node.js クライアント（bridge 連携向け）</td></tr>
-          <tr><td><code>src/compat/maestro/</code></td><td>Maestro 互換レイヤ（runtime / replay）</td></tr>
-          <tr><td><code>ios-runner/</code></td><td>iOS/tvOS 向け XCTest runner と RUNNER_PROTOCOL</td></tr>
-          <tr><td><code>android-snapshot-helper/</code></td><td>Android UI スナップショット取得ヘルパ APK</td></tr>
-          <tr><td><code>android-multitouch-helper/</code></td><td>マルチタッチジェスチャ用ヘルパ</td></tr>
-          <tr><td><code>skills/agent-device/</code></td><td>エージェント向けルータースキル（CLI help へ誘導）</td></tr>
-          <tr><td><code>website/docs/</code></td><td>公式ドキュメント（Rspress）</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-  <div class="ve-card ve-card--recessed" style="--i:1; margin-top:1rem">
-    <span class="ve-section-label"><span class="ve-dot"></span> プラットフォーム backend</span>
-    <div class="ve-table-wrap">
-      <table>
-        <thead>
-          <tr><th>対象</th><th>backend</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>iOS / tvOS</td><td>XCTest runner（<code>ios-runner/</code>）</td></tr>
-          <tr><td>Android / Android TV</td><td>ADB + Android snapshot helper</td></tr>
-          <tr><td>macOS デスクトップ</td><td>ローカル macOS helper</td></tr>
-          <tr><td>Linux デスクトップ</td><td>AT-SPI（<code>atspi-bridge</code>）</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <section id="usage" class="sec-head">4 — 使い方</section>
-  <div class="ve-card" style="--i:0">
-    <span class="ve-section-label"><span class="ve-dot"></span> インストール</span>
-    <div class="ve-code-block">
-      <pre><code>npm install -g agent-device@latest
-agent-device --version
-agent-device help workflow</code></pre>
-    </div>
-    <p>インストール済み CLI の <code>help</code> がエージェント向けの正。Node.js 22+ が必要。iOS/tvOS/macOS は Xcode、Android は Android SDK + ADB、macOS デスクトップ自動化は Accessibility 権限が前提。</p>
-  </div>
-  <div class="ve-card ve-card--elevated" style="--i:1; margin-top:1rem">
-    <span class="ve-section-label"><span class="ve-dot"></span> 最小ループ</span>
-    <div class="ve-code-block">
-      <pre><code># アプリ一覧
-agent-device apps --platform ios
-agent-device apps --platform android
-
-# セッション開始
-agent-device open SampleApp --platform ios
-
-# インタラクティブ要素のみ（-i）
-agent-device snapshot -i
-# @e1 [heading] "Settings"
-# @e2 [button] "Sign In"
-# @e3 [text-field] "Email"
-
-# 操作と証跡
-agent-device fill @e3 "test@example.com"
-agent-device screenshot ./artifacts/settings.png
-agent-device close</code></pre>
-    </div>
-  </div>
-  <div class="ve-callout" style="margin-top:1rem">
-    <strong>実行環境:</strong> ローカル開発・デバッグに加え、CI/CD では <code>.ad</code> リプレイと artifact 収集、リモート実行では <a href="https://agent-device.dev/cloud" target="_blank" rel="noopener">Agent Device Cloud</a> や remote profile が使える。詳細は公式ドキュメントの Commands / Replay &amp; E2E を参照。
-  </div>
-
-  <section id="entrypoints" class="sec-head">5 — エントリポイント</section>
-  <div class="ve-card" style="--i:0">
-    <span class="ve-section-label"><span class="ve-dot"></span> 利用経路と公開 subpath</span>
-    <div class="ve-table-wrap">
-      <table>
-        <thead>
-          <tr><th>経路</th><th>説明</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>agent-device</code> CLI</td><td>エージェントターミナルから直接実行。Cursor / Codex / Claude Code 等</td></tr>
-          <tr><td>MCP</td><td><code>io.github.callstackincubator/agent-device</code> — コマンドツール経由</td></tr>
-          <tr><td><code>agent-device</code> npm パッケージ</td><td><code>import … from 'agent-device'</code> — 型付きクライアント</td></tr>
-          <tr><td><code>agent-device/android-adb</code></td><td>ADB provider 契約、logcat / clipboard / keyboard 等</td></tr>
-          <tr><td><code>agent-device/metro</code></td><td>React Native Metro 連携</td></tr>
-          <tr><td><code>agent-device/batch</code></td><td>バッチ実行 API</td></tr>
-          <tr><td><code>agent-device/selectors</code>・<code>finders</code></td><td>セレクタ・finder ユーティリティの公開面</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-  <div class="ve-card ve-card--recessed" style="--i:1; margin-top:1rem">
-    <span class="ve-section-label"><span class="ve-dot"></span> Appium / Detox / Maestro との違い</span>
-    <p>従来のモバイル自動化フレームワークは人間や CI スクリプト向けに設計されている。agent-device は<strong>AI エージェント</strong>向けに、コンパクトな状態表現・セマンティック操作・証跡収集・リプレイ可能な e2e へ変換することを優先する。Maestro 互換レイヤ（<code>src/compat/maestro/</code>）も用意されている。</p>
-  </div>
-
-  <section id="links" class="sec-head">6 — 参考リンク</section>
-  <div class="ve-card" style="--i:0">
-    <span class="ve-section-label"><span class="ve-dot"></span> 公式・関連</span>
-    <ul>
-      <li><a href="https://github.com/callstackincubator/agent-device" target="_blank" rel="noopener">GitHub: callstackincubator/agent-device</a> — 本体リポジトリ</li>
-      <li><a href="https://oss.callstack.com/agent-device/" target="_blank" rel="noopener">oss.callstack.com/agent-device</a> — 公式ドキュメント</li>
-      <li><a href="https://oss.callstack.com/agent-device/llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a> — エージェント向け全文ドキュメント</li>
-      <li><a href="https://www.npmjs.com/package/agent-device" target="_blank" rel="noopener">npm: agent-device</a> — パッケージ</li>
-      <li><a href="https://agent-device.dev/" target="_blank" rel="noopener">agent-device.dev</a> — プロダクトサイト</li>
-      <li><a href="https://github.com/callstackincubator/eas-agent-device/blob/main/.eas/workflows/agent-qa-mobile.yml" target="_blank" rel="noopener">EAS workflow template</a> — CI/CD 向けサンプル</li>
-    </ul>
-  </div>
-  </div>
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — AI エージェントが、動いているアプリを操作して確かめるためのデバイス層</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">CLI · MCP · NODE.JS · iOS · ANDROID · TV · DESKTOP · WEB</span>
+<p class="hero-title"><strong>画面をアクセシビリティツリーの短いテキストで読み、要素を番号で指定して操作し、結果を証跡に残す。</strong></p>
+<p>コーディングエージェントはコードを書けても、アプリが実際にどう動くかは見えません。agent-device は、シミュレータ、エミュレータ、実機のアプリを開き、画面の読み取り、タップや入力、スクリーンショットやログの採取までをコマンドで提供します。</p>
+<p>何をテストし、結果をどう判断するかは agent-device の担当外です。判断は呼び出し側のエージェントが行います。</p>
 </div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">78</div><div class="ve-kpi-card__label">CLI コマンド（0.22.4）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">64</div><div class="ve-kpi-card__label">MCP ツール（0.22.4、help を含む）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">3</div><div class="ve-kpi-card__label">本体に同梱（iOS・Android・tvOS）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">.ad</div><div class="ve-kpi-card__label">操作を記録するスクリプト形式</div></div>
+</div>
+<p>近い道具との使い分けは次のとおりです。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>やりたいこと</th><th>使うもの</th></tr></thead>
+<tbody>
+<tr><td>モバイル・TV・デスクトップのアプリをエージェントに探索、再現、調査させる</td><td>agent-device</td></tr>
+<tr><td>ブラウザだけを操作する</td><td><a href="agent-browser.html">agent-browser</a>。agent-device の Web 対応も内部でこれを動かす</td></tr>
+<tr><td>安定した E2E テストスイートを保守する</td><td>公式は <a href="e2e.html">e2e</a> を勧めている。e2e のモバイル操作は agent-device が担う</td></tr>
+</tbody></table></div>
+</section>
 
-<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-<script>
-mermaid.initialize({
-  startOnLoad: true,
-  theme: 'base',
-  themeVariables: {
-    primaryColor: '#fff4e6',
-    primaryTextColor: '#1c1917',
-    primaryBorderColor: '#c2410c',
-    lineColor: '#c2410c',
-    secondaryColor: '#ecfdf5',
-    tertiaryColor: '#f0f9ff',
-    edgeLabelBackground: '#ffffff',
-    fontSize: '14px'
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">02 — 始め方：インストールし、環境を診断し、アプリを 1 つ開く</h2>
+<ol class="steps">
+<li><h3>対象に合わせて開発ツールを用意する</h3>
+<p>iOS と tvOS は Xcode、Android は Android SDK と ADB が必要です。</p></li>
+<li><h3>CLI を入れて診断する</h3>
+<div class="ve-code-block"><pre><code>npm install -g agent-device@latest
+agent-device doctor            <span class="c"># デバイス、ツールチェーン、開発サーバーの準備を確認</span>
+agent-device help workflow     <span class="c"># 入れた版に対応する手引き</span></code></pre></div>
+<p>エージェントに渡す前に、<code>doctor</code> は自分で実行します。</p></li>
+<li><h3>標準の連絡先アプリで試す</h3>
+<div class="ve-code-block"><pre><code>agent-device open Contacts --platform ios
+<span class="c"># @e2 [button] "Add"                 ← 開いた画面の要素が返る（番号は毎回変わる）</span>
+
+agent-device press @e2 --settle
+<span class="c"># + @e7 [text-field] "First name"    ← 操作で増えた要素</span>
+
+agent-device fill @e7 "Ada" --settle
+agent-device screenshot ./contact-form.png
+agent-device close</code></pre></div></li>
+</ol>
+<div class="ve-callout warn"><strong>README の <code>agent-device@nightly-0.22</code> は使わないほうが無難です。</strong>2026-12-16 時点でこのタグが指すのは 12 月 10 日のプレリリース版で、<code>latest</code> の 0.22.4 より古い版です。公式のエージェント設定ページは <code>@latest</code> を使っています。</div>
+</section>
+
+<section id="loop" aria-labelledby="loop-title">
+<h2 class="sec-head" id="loop-title">03 — 基本ループ：開く、操作する、差分を読む、確かめる、閉じる</h2>
+<ol class="route">
+<li><strong>開く</strong>：<code>open &lt;app&gt;</code>。操作できる要素の一覧が返るので、直後の <code>snapshot</code> は不要です。</li>
+<li><strong>操作する</strong>：<code>press</code>、<code>fill</code>、<code>scroll</code> などに <code>--settle</code> を付けます。画面が落ち着くまで待ち、変わった部分だけを新しい番号付きで返します。</li>
+<li><strong>読み直す</strong>：次の対象が差分にないときだけ <code>snapshot -i</code> を取ります。<code>-i</code> は操作できる要素に絞る指定です。</li>
+<li><strong>確かめる</strong>：<code>wait text "保存しました"</code> や <code>is visible 'id="total"'</code> で、期待した状態を名指しで確認します。</li>
+<li><strong>閉じる</strong>：<code>close</code>。この <code>open</code> で起動したシミュレータなら一緒に止まり、もともと動いていたものは残ります。</li>
+</ol>
+<p><code>press</code> の成功は、指示を送れたという意味でしかありません。画面が変わったかどうかは <code>--settle</code> の差分か <code>wait</code> で確かめます。スクリーンショットを撮っただけでは検証になりません。</p>
+<p>文字を入れるコマンドは 2 つあります。<code>fill</code> は欄の中身を置き換え、<code>type</code> はフォーカス中の欄に追記します。</p>
+<h3>失敗したときは、再試行の前に <code>dispatched</code> を見る</h3>
+<div class="ve-table-wrap"><table>
+<thead><tr><th><code>error.details.dispatched</code></th><th>意味</th><th>次にすること</th></tr></thead>
+<tbody>
+<tr><td><code>no</code></td><td>操作はデバイスに届いていない</td><td><code>details.reason</code> を確認してから再試行する</td></tr>
+<tr><td><code>unknown</code></td><td>届いた可能性がある</td><td>先に <code>snapshot</code> を取る。そのまま再試行すると二重に操作することがある</td></tr>
+<tr><td>なし</td><td>保証がない</td><td><code>unknown</code> と同じ扱いにする</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="targets" aria-labelledby="targets-title">
+<h2 class="sec-head" id="targets-title">04 — ref とセレクタ：探索は番号で、繰り返す操作は名前で指定する</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>指定方法</th><th>例</th><th>向いている場面</th></tr></thead>
+<tbody>
+<tr><td>ref</td><td><code>press @e12</code></td><td>いま見ている画面の操作。直前の出力にある番号だけが使える</td></tr>
+<tr><td>セレクタ</td><td><code>press 'role=button label="Continue"'</code></td><td>繰り返し使う手順。<code>id</code>、<code>label</code>、<code>role</code>、<code>text</code> などを組み合わせる</td></tr>
+<tr><td>検索</td><td><code>find "Sign In" click</code></td><td>部分一致で探してそのまま操作する</td></tr>
+<tr><td>座標</td><td><code>press 120 340</code></td><td>ツリーに要素が出ない画面での最後の手段</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>画面を変える操作のあと、古い ref は無効になります。</strong>同じ番号が別の要素を指す事故を防ぐため、古い ref での操作は <code>ref_frame_expired</code> などの理由で拒否されます。</li>
+<li>セレクタの値は項目全体と比べます。大文字と小文字は区別しません。<code>label="sign in"</code> は「Sign In」に一致し、「Sign In Now」には一致しません。</li>
+<li>候補は <code>||</code> で並べられます。左から順に試し、最初に見つかったものを使います。</li>
+<li>該当する要素が複数あると、操作せずに候補を返します。</li>
+<li><code>find</code> は動作を省くとクリックします。有無を調べるだけなら <code>find text "…" exists</code> と書きます。</li>
+</ul>
+<p>精度はアプリのアクセシビリティ情報に左右されます。ラベル、ロール、テスト ID を付けておくと、エージェントの操作が安定します。</p>
+</section>
+
+<section id="architecture" aria-labelledby="architecture-title">
+<h2 class="sec-head" id="architecture-title">05 — 仕組み：3 つの入口が、手元の 1 つのデーモンに集まる</h2>
+<p>CLI、MCP サーバー、Node.js API は同じデーモンに指示を送ります。どの入口を使っても、セッション、デバイスの占有、セレクタの動きは変わりません。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 410" role="img" aria-labelledby="arch-svg-title">
+<title id="arch-svg-title">構成図。CLI、MCP サーバー、Node.js API の 3 つの入口が、127.0.0.1 で待ち受けるデーモンに要求を送る。デーモンはセッション、デバイスの占有、ref の有効期限を管理し、同梱の iOS・tvOS と Android の実装、またはプラグインで追加する Web、macOS、Linux、HarmonyOS、Vega OS とデバイスクラウドの実装を通してアプリを操作する。画面のツリーと証跡が入口に戻る。</title>
+<defs><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="50" width="190" height="66" rx="8"/><text x="105" y="79" text-anchor="middle">CLI</text><text x="105" y="100" text-anchor="middle" class="small">ターミナルから</text>
+<rect x="10" y="146" width="190" height="66" rx="8"/><text x="105" y="175" text-anchor="middle">MCP サーバー</text><text x="105" y="196" text-anchor="middle" class="small">標準入出力</text>
+<rect x="10" y="242" width="190" height="66" rx="8"/><text x="105" y="271" text-anchor="middle">Node.js API</text><text x="105" y="292" text-anchor="middle" class="small">型付きクライアント</text>
+<rect class="fix" x="300" y="80" width="230" height="200" rx="8"/><text x="415" y="112" text-anchor="middle">デーモン</text><text x="415" y="134" text-anchor="middle" class="mono">127.0.0.1</text>
+<text x="415" y="172" text-anchor="middle" class="small">セッション</text><text x="415" y="198" text-anchor="middle" class="small">デバイスの占有</text><text x="415" y="224" text-anchor="middle" class="small">ref の有効期限</text><text x="415" y="250" text-anchor="middle" class="small">ログと証跡</text>
+<text x="630" y="30" class="small">本体に同梱</text>
+<rect x="630" y="42" width="318" height="56" rx="8"/><text x="789" y="66" text-anchor="middle">iOS・tvOS</text><text x="789" y="86" text-anchor="middle" class="small">シミュレータ用ブリッジ、XCTest ランナー</text>
+<rect x="630" y="112" width="318" height="56" rx="8"/><text x="789" y="136" text-anchor="middle">Android・Android TV・Fire OS</text><text x="789" y="156" text-anchor="middle" class="small">ADB、スナップショット用ヘルパー</text>
+<rect class="dash" x="620" y="192" width="338" height="148" rx="10"/><text x="636" y="214" class="small">プラグインで追加</text>
+<rect class="alt" x="630" y="224" width="318" height="46" rx="8"/><text x="789" y="252" text-anchor="middle" class="small">Web・macOS・Linux・HarmonyOS・Vega OS</text>
+<rect class="alt" x="630" y="282" width="318" height="46" rx="8"/><text x="789" y="310" text-anchor="middle" class="small">デバイスクラウド（BrowserStack、AWS など）</text>
+<path d="M200,83 L296,130" marker-end="url(#arr-a)"/>
+<path d="M200,179 L296,179" marker-end="url(#arr-a)"/>
+<path d="M200,275 L296,230" marker-end="url(#arr-a)"/>
+<path d="M530,130 L626,72" marker-end="url(#arr-a)"/>
+<path d="M530,165 L626,142" marker-end="url(#arr-a)"/>
+<path class="in" d="M530,225 L616,260" marker-end="url(#arr-a)"/>
+<path class="back" d="M789,340 L789,372 L105,372 L105,313" marker-end="url(#arr-a)"/><text x="447" y="396" text-anchor="middle" class="edge-label">画面のツリー、差分、証跡が戻る</text>
+</svg>
+<figcaption>点線枠は <code>agent-device plugins add</code> で別に入れる部分。CLI と MCP はデーモンを必要なときに自動で起動する。</figcaption>
+</figure>
+<p>手元の iOS シミュレータの画面は、まず専用のアクセシビリティブリッジで読み、読めないときに XCTest ランナーへ切り替えます。実機の iOS は XCTest ランナーを使うため、初回のビルドと署名が必要です。</p>
+</section>
+
+<section id="platforms" aria-labelledby="platforms-title">
+<h2 class="sec-head" id="platforms-title">06 — 対応プラットフォーム：同じコマンドでも、使える範囲は対象ごとに違う</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>対象</th><th>追加の導入</th><th>知っておくこと</th></tr></thead>
+<tbody>
+<tr><td>iOS・iPadOS</td><td>不要</td><td>シミュレータと実機。クリップボードやプッシュ通知の模擬はシミュレータだけ</td></tr>
+<tr><td>Android</td><td>不要</td><td>エミュレータと実機。実機で日本語や絵文字を入力するには <code>open --test-ime</code> が必要</td></tr>
+<tr><td>tvOS</td><td>不要</td><td>リモコン操作は <code>tv-remote</code></td></tr>
+<tr><td>Android TV・Fire TV</td><td>不要</td><td>Fire OS の Fire TV は ADB でつなぎ、Android TV として扱う</td></tr>
+<tr><td>watchOS</td><td>不要</td><td>シミュレータだけ。ログ、通信、性能の採取は使えない</td></tr>
+<tr><td>Web</td><td><code>@agent-device/web</code></td><td>Node.js 24 以降。初回に <code>web setup</code> を実行する。ジェスチャーと長押しは使えない</td></tr>
+<tr><td>macOS</td><td><code>@agent-device/macos</code></td><td>アクセシビリティ権限が必要。Electron アプリも読める</td></tr>
+<tr><td>Linux デスクトップ</td><td><code>@agent-device/linux</code></td><td>AT-SPI を使う。録画、ログ、性能の採取は使えない</td></tr>
+<tr><td>HarmonyOS</td><td><code>@agent-device/harmonyos</code></td><td>クリップボード、アラート処理、通信の確認は使えない</td></tr>
+<tr><td>Vega OS の TV</td><td><code>@agent-device/vega</code></td><td>Fire TV の一部が載せている OS。スクリーンショットは撮れず、アプリの開閉、スナップショット、リモコンが中心</td></tr>
+<tr><td>Tizen・webOS の TV</td><td><code>@agent-device/tizen</code>、<code>@agent-device/webos</code></td><td>TV 用 Web アプリが対象の実験的なプラグイン</td></tr>
+</tbody></table></div>
+<p>プラグインは、デーモンが動くマシンに入れます。入れたあとはセッションを閉じてデーモンを止めると、次のコマンドから有効になります。</p>
+<div class="ve-code-block"><pre><code>agent-device plugins add @agent-device/web
+agent-device daemon stop
+agent-device web setup
+
+agent-device capabilities --platform android   <span class="c"># 目の前の対象で使えるコマンドを確認</span></code></pre></div>
+<p>React Native、Expo、Flutter のアプリも操作できます。</p>
+</section>
+
+<section id="agents" aria-labelledby="agents-title">
+<h2 class="sec-head" id="agents-title">07 — エージェントへの接続：CLI とスキル、MCP、Node.js API から選ぶ</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>入口</th><th>選ぶ場面</th></tr></thead>
+<tbody>
+<tr><td>CLI とスキル</td><td>エージェントがターミナルを使える。実行したコマンドをそのまま確認したい</td></tr>
+<tr><td>MCP</td><td>クライアントがツール一覧から呼び出す。スキルを入れなくても、手順の要点はサーバーが渡す</td></tr>
+<tr><td>Node.js API</td><td>自作のエージェントや QA の仕組みに組み込む</td></tr>
+</tbody></table></div>
+<h3>CLI とスキル</h3>
+<div class="ve-code-block"><pre><code>npx skills add callstack/agent-device</code></pre></div>
+<p>スキルは npm パッケージではなく GitHub から入ります。中身は短い案内で、詳しい使い方は CLI の <code>help</code> が持ちます。そのため、説明は入れた版と常に一致します。公式ドキュメントには、<code>CLAUDE.md</code>、<code>AGENTS.md</code>、Cursor のルールに貼る<a href="https://agent-device.dev/docs/agent-setup#recommended-agent-rule">推奨ルール</a>もあります。</p>
+<h3>MCP</h3>
+<div class="ve-code-block"><pre><code><span class="c"># Claude Code に追加する</span>
+claude mcp add --transport stdio --scope user agent-device -- agent-device mcp</code></pre></div>
+<div class="ve-code-block"><pre><code>{
+  "mcpServers": {
+    "agent-device": { "command": "agent-device", "args": ["mcp"] }
   }
-});
+}</code></pre></div>
+<p>任意のシェルコマンドを実行するツールはありません。<code>connect</code> や <code>metro</code> など、CLI でしか使えない機能もあります。ツールは 1 つずつ順番に処理されるため、決まった一連の操作は <code>batch</code> にまとめると往復が減ります。</p>
+<h3>Node.js API</h3>
+<div class="ve-code-block"><pre><code>import { createAgentDeviceClient, ensureDaemon } from 'agent-device';
 
-(function() {
-  var zoom = 1;
-  var dx = 0;
-  var dy = 0;
-  var inner = document.getElementById('mermaidInner');
-  var viewport = document.getElementById('mermaidViewport');
-  if (!inner || !viewport) return;
+await ensureDaemon();          <span class="c">// クライアントはデーモンを起動しない</span>
+const client = createAgentDeviceClient({ session: 'qa-run' });
+try {
+  await client.apps.open({ app: 'com.apple.Preferences', platform: 'ios' });
+  const snapshot = await client.capture.snapshot({ interactiveOnly: true });
+  const button = snapshot.nodes.find((node) =&gt; node.role === 'button');
+  if (button) await client.interactions.press({ ref: button.ref });
+} finally {
+  await client.sessions.close();
+}</code></pre></div>
+<p>README の例を短くしたものです。後始末で起きるエラーの扱いは<a href="https://github.com/callstack/agent-device/tree/main/examples/sdk">公式のサンプル</a>を参照してください。</p>
+<div class="ve-callout"><strong>サンドボックス内で動かす場合：</strong>Codex などがコマンド名で実行を許可しているときは、<code>agent-device</code> を 1 回ずつ単独で実行させます。<code>cd app &amp;&amp; agent-device …</code> のようにつなぐと許可ルールに一致せず、デーモンに届かないことがあります。</div>
+</section>
 
-  var applyTransform = function() {
-    inner.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(' + zoom + ')';
-  };
-  var setZoom = function(z) {
-    zoom = Math.min(3, Math.max(0.4, z));
-    applyTransform();
-  };
+<section id="sessions" aria-labelledby="sessions-title">
+<h2 class="sec-head" id="sessions-title">08 — セッションと占有：並列で動くエージェント同士がデバイスを奪い合わない</h2>
+<p>セッションは、一連のコマンドを 1 台のデバイスと 1 つのアプリに結び付けます。名前を付けなければ、git worktree とプラットフォームの組ごとに自動で分かれます。別の worktree のエージェントが、名前のないセッションに入り込むことはありません。</p>
+<p>使用中のデバイスはそのセッションが占有します。別のセッションが開こうとすると <code>DEVICE_IN_USE</code> で失敗します。</p>
+<div class="ve-code-block"><pre><code>agent-device open Demo --platform android --wait 60000   <span class="c"># 空くまで最大 60 秒待つ</span>
+agent-device session list                                <span class="c"># 開いているセッション</span>
+agent-device device status                               <span class="c"># だれが占有しているか</span>
+agent-device device release --stale                      <span class="c"># 終了したプロセスなどが残した占有を片付ける</span></code></pre></div>
+<ul>
+<li>状態を変えるコマンドは、同じセッションの中で並列に実行しません。並列にするなら、セッションとデバイスを分けます。</li>
+<li>1 つの作業場所で iOS と Android の両方を開いているときは、<code>close</code> も含めて <code>--platform</code> を付けます。省くと <code>AMBIGUOUS_MATCH</code> になります。</li>
+<li>占有が効くのは agent-device 同士だけです。<code>xcrun simctl</code> や <code>expo run:ios</code> は止められません。</li>
+<li>初めて起動する iOS シミュレータは数分かかることがあります。<code>open --timeout 600000</code> のように長めに取ります。</li>
+</ul>
+</section>
 
-  document.getElementById('zoomIn').addEventListener('click', function() { setZoom(zoom + 0.2); });
-  document.getElementById('zoomOut').addEventListener('click', function() { setZoom(zoom - 0.2); });
-  document.getElementById('zoomReset').addEventListener('click', function() { zoom = 1; dx = 0; dy = 0; applyTransform(); });
+<section id="evidence" aria-labelledby="evidence-title">
+<h2 class="sec-head" id="evidence-title">09 — 証跡とデバッグ：画面だけで分からない原因を調べる</h2>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>知りたいこと</th><th>コマンド</th></tr></thead>
+<tbody>
+<tr><td>見た目を残す</td><td><code>screenshot</code>、<code>record start</code> ／ <code>record stop</code></td></tr>
+<tr><td>失敗までのログ</td><td><code>logs clear --restart</code>、<code>logs mark</code>、<code>logs path</code></td></tr>
+<tr><td>HTTP 通信</td><td><code>network dump 25 --include headers</code></td></tr>
+<tr><td>フレーム落ちとメモリ</td><td><code>perf frames</code>、<code>perf memory sample</code></td></tr>
+<tr><td>React Native の props・state と遅い再描画</td><td><code>react-devtools inspect</code>、<code>react-devtools profile start</code> ／ <code>stop</code></td></tr>
+<tr><td>React Native の JavaScript メモリリーク</td><td><code>cdp memory snapshot</code></td></tr>
+<tr><td>Apple のクラッシュログの関数名</td><td><code>debug symbols --artifact crash.ips --search-path ./build</code></td></tr>
+<tr><td>アクセシビリティの問題</td><td><code>audit</code></td></tr>
+</tbody></table></div>
+<p>ログの採取は既定で止まっています。再現の直前に始めると、余分な行が混ざりません。</p>
+<div class="ve-code-block"><pre><code>agent-device open MyApp --platform ios
+agent-device logs clear --restart
+agent-device logs mark "before repro"
+agent-device press 'id="submit"'
+agent-device network dump 25 --include headers
+agent-device logs path</code></pre></div>
+<p>React のプロファイルは、React Native 0.74 以降の開発ビルドで使えます。Metro 経由でつなぐため、アプリ側の設定は変えません。<code>profile stop</code> は、どのコンポーネントがなぜ遅いかを影響の大きい順に並べ、直し方も示します。開発ビルドは製品版より遅いので、数値は変更前後の比較に使います。</p>
+<p>ネイティブアプリの <code>network dump</code> が拾うのは、アプリのログに出た通信だけです。一覧にないことは、通信しなかった証拠になりません。</p>
+</section>
 
-  viewport.addEventListener('wheel', function(e) {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      setZoom(zoom - e.deltaY * 0.002);
-    }
-  }, { passive: false });
+<section id="replay" aria-labelledby="replay-title">
+<h2 class="sec-head" id="replay-title">10 — リプレイ：一度の探索を <code>.ad</code> スクリプトにして、AI なしで再実行する</h2>
+<ol class="steps">
+<li><h3>記録する</h3>
+<p>操作は ref で進めても、記録にはセレクタで残ります。記録だけならプラグインは要りません。</p>
+<div class="ve-code-block"><pre><code>agent-device open Settings --platform ios --session e2e --save-script ./workflows/settings.ad
+agent-device click @e13 --session e2e
+agent-device close --session e2e       <span class="c"># ここで書き出される</span></code></pre></div></li>
+<li><h3>再実行する</h3>
+<p>再生にはプラグインが必要です。デーモンが動くマシンに入れ、動いているデーモンは止めてから実行します。</p>
+<div class="ve-code-block"><pre><code>agent-device plugins add @agent-device/replay
+agent-device daemon stop
+agent-device replay ./workflows/settings.ad
+agent-device test ./workflows --retries 1 --reporter default --reporter junit:./tmp/junit.xml</code></pre></div></li>
+<li><h3>ずれたら直す</h3>
+<p>画面が記録と合わないと <code>REPLAY_DIVERGENCE</code> で止まり、失敗した手順、現在の画面、代わりのセレクタ候補を返します。スクリプトが自動で書き換わることはありません。</p></li>
+</ol>
+<p>スクリプトは 1 行が 1 コマンドです。<code>press</code> や <code>click</code> は対象が現れるのを待たないので、読み込みに時間がかかる画面では、前に <code>wait</code> の行を足します。</p>
+<div class="ve-code-block"><pre><code>context platform=android
+env APP_ID=com.example.app
 
-  var dragging = false;
-  var lastX = 0;
-  var lastY = 0;
-  viewport.addEventListener('mousedown', function(e) {
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    e.preventDefault();
-  });
-  document.addEventListener('mouseup', function() { dragging = false; });
-  viewport.addEventListener('mousemove', function(e) {
-    if (!dragging) return;
-    dx += e.clientX - lastX;
-    dy += e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    applyTransform();
-  });
-})();
+open ${APP_ID} --relaunch
+scroll down --until 'id="checkout-submit"'
+press 'id="checkout-submit"'
+wait 'label="Order summary"' 5000
+close</code></pre></div>
+<p><code>replay</code> 全体の持ち時間は 60 秒です。長い手順には <code>--timeout 300000</code> のように指定します。</p>
+<p>Maestro の YAML は、<code>@agent-device/maestro</code> を入れると <code>--maestro</code> で実行できます。対応は iOS と Android の一部のコマンドで、対象外のコマンドは飛ばさずに失敗します。<code>replay export</code> で <code>.ad</code> から YAML に書き出すこともできます。</p>
+</section>
 
+<section id="remote" aria-labelledby="remote-title">
+<h2 class="sec-head" id="remote-title">11 — リモートとクラウド：手元にデバイスがなくても同じコマンドで動かす</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>方法</th><th>向いている場面</th><th>デバイス</th></tr></thead>
+<tbody>
+<tr><td>リモートプロキシ</td><td>別の Mac にあるシミュレータや実機を使う</td><td>自分のもの</td></tr>
+<tr><td>自分のクラウド契約</td><td>BrowserStack、AWS Device Farm、TestMu AI、Limrun、Revyl などを使っている</td><td>BrowserStack と AWS は実機。TestMu AI は既定が仮想で実機も選べる。Limrun と Revyl は仮想</td></tr>
+<tr><td>DeviceRouter</td><td>価格や空きに応じて提供元を自動で選ばせたい</td><td>仮想だけ。有料の先行提供で、業務利用に限る</td></tr>
+</tbody></table></div>
+<h3>別の Mac につなぐ</h3>
+<div class="ve-code-block"><pre><code><span class="c"># デバイスがある Mac。起動時にトークンが表示される</span>
+agent-device proxy --port 4310
+
+<span class="c"># エージェントが動くマシン（ssh は別のターミナルで開いたままにする）</span>
+ssh -L 4310:127.0.0.1:4310 device-host
+export AGENT_DEVICE_DAEMON_AUTH_TOKEN=&lt;token&gt;
+export AGENT_DEVICE_SESSION=checkout-agent
+agent-device connect proxy --daemon-base-url http://127.0.0.1:4310/agent-device
+agent-device open MyApp --platform ios
+agent-device close
+agent-device disconnect</code></pre></div>
+<p>cloudflared や ngrok の HTTPS トンネルも使えます。その場合は <code>proxy</code> に <code>--public-origin</code> でトンネルの URL を渡します。セッションを使うコマンドには、必ずセッション名が必要です。</p>
+<h3>DeviceRouter</h3>
+<div class="ve-code-block"><pre><code>agent-device auth login
+agent-device connect cloud --platform ios --max-minutes 10 --max-usd 0.50 --session quickstart
+agent-device snapshot -i --session quickstart
+agent-device disconnect --session quickstart</code></pre></div>
+<p>Callstack が運営する前払い制のサービスで、利用には順番待ちの登録と承認が必要です。<strong>終わったら必ず <code>disconnect</code> します。</strong>忘れると、時間の上限まで課金が続きます。</p>
+<p>CI では、<code>.ad</code> スクリプトを再生し、スクリーンショットやログを成果物に残せます。Expo の EAS Workflows 用に<a href="https://github.com/callstackincubator/eas-agent-device/blob/main/.eas/workflows/agent-qa-mobile.yml">テンプレート</a>があります。</p>
+</section>
+
+<section id="security" aria-labelledby="security-title">
+<h2 class="sec-head" id="security-title">12 — セキュリティ：手元で動くが、自分の権限で届くデバイスをすべて操作できる</h2>
+<ul>
+<li><strong>通信：</strong>デーモンは <code>127.0.0.1</code> だけで待ち受け、起動ごとに作るトークンで要求を確認します。</li>
+<li><strong>トークン：</strong>プロキシのトークンを持つ人は、その先のデバイスを操作できます。漏れたら、<code>--daemon-auth-token</code> を付けずにプロキシを再起動して作り直します。</li>
+<li><strong>証跡：</strong>スクリーンショット、録画、ログ、通信記録には、個人情報や認証情報が入ることがあります。共有やコミットの前に中身を確認します。</li>
+<li><strong>入力した文字：</strong>iOS では XCTest 自身のログに残ることがあります。テスト専用の認証情報を使います。</li>
+<li><strong>アプリのインストール：</strong>iOS シミュレータのアプリは Mac のプロセスとして動きます。インストールを許すことは、その Mac でコードを実行させることと同じです。</li>
+<li><strong>プラグインと Maestro：</strong>プラグインはデーモンの権限で動きます。Maestro の <code>runScript</code> と <code>evalScript</code> も隔離されません。信頼できるものだけを使います。</li>
+</ul>
+</section>
+
+<section id="upgrade" aria-labelledby="upgrade-title">
+<h2 class="sec-head" id="upgrade-title">13 — 0.22 への移行：0.21 以前の手順やコードは、そのままでは動かないことがある</h2>
+<p>0.22.0 は 2026-12-10 に公開されました。上げたあとは <code>agent-device daemon stop</code> で古いデーモンを止めます。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>変わったこと</th><th>対応</th></tr></thead>
+<tbody>
+<tr><td><code>open</code> が最初のスナップショットを返す</td><td>直後の <code>snapshot -i</code> を消す。不要なら <code>--no-snapshot</code> を付ける</td></tr>
+<tr><td><code>open --foreground</code> の廃止</td><td>指定を消す。<code>.ad</code> に残っていても失敗する</td></tr>
+<tr><td>Web、macOS、Linux、HarmonyOS、Vega OS、リプレイ、Maestro、一部クラウドの分離</td><td>使うものを <code>plugins add</code> で入れる。未導入なら <code>plugin-not-installed</code> と導入コマンドが返る</td></tr>
+<tr><td>暗号化しない HTTP で認証情報を送らない</td><td>HTTPS のトンネルか <code>ssh -L</code> に変える。手元の <code>127.0.0.1</code> は対象外</td></tr>
+<tr><td>Node.js クライアントがデーモンを起動しない</td><td>先に <code>ensureDaemon()</code> を呼ぶ</td></tr>
+<tr><td>npm の入口を 4 つに整理</td><td>残るのは <code>agent-device</code> と <code>/contracts</code>、<code>/selectors</code>、<code>/plugins</code>。<code>/metro</code>、<code>/batch</code>、<code>/finders</code> はクライアントのメソッドへ移す。<code>/android-adb</code> に代わりはない</td></tr>
+<tr><td>プロバイダーとリプレイのプラグイン契約が版 3 に</td><td>版 1 と 2 は読み込まれない。作者が更新する</td></tr>
+</tbody></table></div>
+<p>リポジトリも <code>callstackincubator</code> から <code>callstack</code> へ移りました。MCP レジストリでの名前は <code>io.github.callstack/agent-device</code> です。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">14 — 注意点</h2>
+<ul>
+<li><strong>iOS のアラートは英語のボタンしか自動で判別しません。</strong>日本語の端末では <code>alert accept</code> が <code>alert_button_not_found</code> になります。<code>alert accept --label "許可"</code> のように、表示どおりのラベルを渡します。</li>
+<li><strong>iOS の「ペーストを許可」は表示されません。</strong>agent-device が起動したアプリには自動で許可されるため、この表示の確認は手動で行います。</li>
+<li><strong>パスワードを求める iOS のシステム画面には入力できません。</strong>Apple ID のパスワードや端末のパスコードは、人が入力します。</li>
+<li><strong>Android 16 では、ADB からクリップボードを読み書きできません。</strong>アプリ側で欄に貼り付け、その欄を読んで確かめます。</li>
+<li><strong>iOS の実機は準備が多めです。</strong>開発者モード、端末の信頼、署名が要ります。手順は <code>agent-device help physical-device</code> にあります。</li>
+<li><strong>Canvas やゲームなど、独自に描いた画面はツリーに出ないことがあります。</strong>スクリーンショットを見て座標で操作します。</li>
+<li><strong>更新が速い道具です。</strong>0.22 系は公開から 2 日で 0.22.4 になりました。CI や無人の実行では版を固定します。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">15 — 出典</h2>
+<ul>
+<li><a href="https://github.com/callstack/agent-device">callstack/agent-device</a>（README、<code>docs/adr/</code>、<code>skills/</code>、<code>packages/</code>）</li>
+<li><a href="https://agent-device.dev/">公式ドキュメント</a>：<a href="https://agent-device.dev/docs/installation">導入</a>、<a href="https://agent-device.dev/docs/agent-setup">エージェント設定</a>、<a href="https://agent-device.dev/docs/capabilities">対応表</a>、<a href="https://agent-device.dev/docs/replay-e2e">リプレイ</a>、<a href="https://agent-device.dev/docs/security-trust">セキュリティ</a>、<a href="https://agent-device.dev/docs/migrating-to-0-22">0.22 への移行</a>、<a href="https://agent-device.dev/docs/known-limitations">既知の制限</a></li>
+<li><a href="https://agent-device.dev/llms-full.txt">llms-full.txt</a>（エージェント向けの全文）</li>
+<li><a href="https://www.npmjs.com/package/agent-device">npm: agent-device</a></li>
+</ul>
+<p class="source-note">確認日 2026-12-16、コミット <a href="https://github.com/callstack/agent-device/commit/3cf7a372064cfe7d037749116abf5bc9c06dbaca">3cf7a37</a>（0.22.5-dev）。コマンド数、MCP ツール数、npm の入口は公開版 0.22.4 を入れて確認した。デバイスを使った操作は試しておらず、出力例は公式ドキュメントによる。</p>
+</section>
+</main>
+</div>
+<script>
 (function() {
   var toc = document.getElementById('toc');
   if (!toc) return;
@@ -516,17 +610,18 @@ mermaid.initialize({
     var el = document.getElementById(id);
     if (el) sections.push({ link: a, head: el });
   });
-  var updateActive = function() {
+  function updateActive() {
     var top = window.scrollY + 24;
     var current = sections[0] || null;
     sections.forEach(function(s) {
-      var docTop = s.head.getBoundingClientRect().top + window.scrollY;
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
       if (docTop <= top) current = s;
     });
     sections.forEach(function(s) {
       s.link.classList.toggle('active', s === current);
     });
-  };
+  }
   window.addEventListener('scroll', updateActive, { passive: true });
   updateActive();
 })();

@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freefall — 声と画面で Mac を操作する、モデルを選べるオープンソースのエージェント</title>
+  <meta name="description" content="walidboulanouar/freefall の解説。声か文字で頼むと画面を見てマウスとキーボードを操作する macOS 向けエージェント。導入手順、処理の流れ、コマンド、4 つのモード、安全ゲート、外部に送信されるデータ、モデルの選択、音声と Live、MCP サーバー、CLI と計測、Windows と Linux の状況、注意点。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Freefall — 声と画面で Mac を操作する、モデルを選べるオープンソースのエージェント">
+  <meta property="og:description" content="walidboulanouar/freefall の解説。声か文字で頼むと画面を見てマウスとキーボードを操作する macOS 向けエージェント。導入手順、処理の流れ、コマンド、4 つのモード、安全ゲート、外部に送信されるデータ、モデルの選択、音声と Live、MCP サーバー、CLI と計測、Windows と Linux の状況、注意点。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/freefall.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Freefall — 声と画面で Mac を操作する、モデルを選べるオープンソースのエージェント">
+  <meta name="twitter:description" content="walidboulanouar/freefall の解説。声か文字で頼むと画面を見てマウスとキーボードを操作する macOS 向けエージェント。導入手順、処理の流れ、コマンド、4 つのモード、安全ゲート、外部に送信されるデータ、モデルの選択、音声と Live、MCP サーバー、CLI と計測、Windows と Linux の状況、注意点。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@400;500&family=Kumbh+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.46 0.13 250);
+      --chart-2: oklch(0.55 0.12 65);
+      --chart-3: oklch(0.36 0.11 250);
+      --chart-4: oklch(0.62 0.09 170);
+      --chart-5: oklch(0.55 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #1d3f72;
+      --font-body: 'Kumbh Sans', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Intel One Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.1 245);
+        --chart-2: oklch(0.8 0.11 75);
+        --chart-3: oklch(0.87 0.06 245);
+        --chart-4: oklch(0.8 0.08 170);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #b9d3f7;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-2); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.46 0.13 250 / 0.06) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.1 245 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 48rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.4rem, 2.8vw, 2.1rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .75rem; letter-spacing: .08em; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 12px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap .nw { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .route { list-style: none; padding: 0; counter-reset: r; }
+    .route > li { counter-increment: r; position: relative; padding: .6rem .9rem .6rem 3rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); margin-bottom: .5rem; font-size: .9rem; }
+    .route > li::before { content: counter(r); position: absolute; left: .9rem; top: .55rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--card) 80%, var(--chart-1)); color: var(--chart-3); font-family: var(--font-mono); font-size: .75rem; display: grid; place-items: center; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    kbd { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; padding: 1px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
+    h2 code { font-size: 1em; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">Freefall</div>
+<a href="#overview">概要</a>
+<a href="#start">始め方</a>
+<a href="#flow">処理の流れ</a>
+<a href="#commands">コマンド</a>
+<a href="#modes">4 つのモード</a>
+<a href="#safety">安全ゲート</a>
+<a href="#data">送信されるデータ</a>
+<a href="#models">モデルの選択</a>
+<a href="#voice">音声と Live</a>
+<a href="#mcp">MCP サーバー</a>
+<a href="#cli">CLI と計測</a>
+<a href="#platforms">Windows と Linux</a>
+<a href="#dev">構成と開発</a>
+<a href="#cautions">注意点</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>Freefall</h1>
+<p class="subtitle">walidboulanouar/freefall · Python（ブレーン）＋ Swift（macOS アプリ）＋ Rust（Windows ／ Linux） · macOS 14 以降、Windows と Linux はプレビュー · v0.2.0（2026-12-15） · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 声か文字で頼むと、画面を見てマウスとキーボードを操作するエージェント</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">VOICE · SCREEN · ANY MODEL · SAFETY GATE · MCP</span>
+<p class="hero-title"><strong>モデルが 1 行に 1 つずつコマンドを書き、Freefall は書き上がった行から順に、安全確認を通して実行する。</strong></p>
+<p>メニューバーに常駐する macOS アプリが画面と音声を手元の「ブレーン」に渡し、ブレーンが選んだモデルに問い合わせて、クリックや文字入力の指示を返します。モデルは OpenAI、Anthropic、Google Gemini、OpenRouter、ローカルの Ollama などから選べます。</p>
+<p>リポジトリは OpenAI Skydive のオープンソース代替を名乗っています。本体は無料で、かかる費用は使ったモデルの料金です。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">4</div><div class="ve-kpi-card__label">動作モード（Dry-run・Background・Drive・Guide）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">2 回</div><div class="ve-kpi-card__label">1 秒以内の Esc で全停止</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">9</div><div class="ve-kpi-card__label">MCP ツール</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">2 日目</div><div class="ve-kpi-card__label">最初のコミットから（2026-12-16 時点）</div></div>
+</div>
+<div class="ve-callout warn"><strong>既定では画面全体がモデルの提供元に送られます。</strong>アプリの既定モードは実際に操作する Background です。使い始める前に<a href="#data">送信されるデータ</a>と<a href="#cautions">注意点</a>を確認してください。</div>
+</section>
+
+<section id="start" aria-labelledby="start-title">
+<h2 class="sec-head" id="start-title">02 — 始め方：インストールし、権限を与え、何もクリックしない Dry-run で試す</h2>
+<ol class="steps">
+<li><h3>インストールする</h3>
+<p>macOS では次のどちらかを実行します。1 行目のスクリプトは、ダウンロードしたファイルをリリースの <code>SHA256SUMS</code> と照合してから入れます。sudo は使いません。</p>
+<div class="ve-code-block"><pre><code>curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
+
+brew install --cask walidboulanouar/freefall/freefall</code></pre></div>
+<p><a href="https://github.com/walidboulanouar/freefall/releases">Releases</a> の DMG も使えます。リリースノートでは Apple silicon 用とされています。Apple Developer ID の署名がないため、DMG から入れた場合は初回起動が止められます。「システム設定 ＞ プライバシーとセキュリティ」で「このまま開く」を選びます。</p></li>
+<li><h3>権限を与える</h3>
+<p>画面収録、アクセシビリティ、マイクの 3 つです。入力監視は、macOS が求めた場合だけ追加します。</p></li>
+<li><h3>モデルを選ぶ</h3>
+<p>API キーを貼り付けると、ログインキーチェーンに保存されます。キーがなければ Demo を選べます。Demo は台本どおりに動く疑似モデルで、ネットワークを使わず、Dry-run でだけ動きます。</p></li>
+<li><h3>Dry-run を見てから頼む</h3>
+<p>初回設定の最後に、実際の画面で「どこを操作するつもりか」だけを表示します。問題なければ、<kbd>Control + Space</kbd> を押しながら話すか、メニューバーの入力欄に書いて頼みます。キーボード配列を複数入れている Mac では、既定のキーが <kbd>Control + Shift + Space</kbd> になります。</p></li>
+</ol>
+<p>ソースから作る場合は、Command Line Tools と、Python 3.11 以降または uv が必要です。Xcode は要りません。</p>
+<div class="ve-code-block"><pre><code>git clone https://github.com/walidboulanouar/freefall &amp;&amp; cd freefall
+make app                      <span class="c"># .venv のブレーンと Freefall.app を作る</span>
+open app/build/Freefall.app
+
+make demo                     <span class="c"># アプリなしで試す（キー不要の Dry-run）</span>
+make doctor                   <span class="c"># 足りない権限・キーと直し方を表示</span></code></pre></div>
+<p><code>make app</code> は毎回ちがう署名になるため、作り直すたびに macOS の権限が効かなくなります。何度もビルドするなら、手元専用の署名を使い続ける <code>make app-stable</code> を使います。</p>
+</section>
+
+<section id="flow" aria-labelledby="flow-title">
+<h2 class="sec-head" id="flow-title">03 — 処理の流れ：考えるブレーンと、画面に触るクライアントに分かれる</h2>
+<p>ブレーンは Python 製で、手元の WebSocket（<code>ws://127.0.0.1:8765</code>）で待ち受けます。画面の取得と入力は OS ごとのクライアントが受け持ちます。macOS アプリはブレーンを自動で起動し、終了時に止めます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 385" role="img" aria-labelledby="flow-svg-title">
+<title id="flow-svg-title">処理の流れ。声または文字の依頼は、ブレーンの即時コマンド照合に入る。一致すればモデルを使わず安全ゲートへ、一致しなければ計画モデルへ進む。計画モデルは画面のフレームも受け取り、コマンドを 1 行ずつ安全ゲートに渡す。判定モデルは安全ゲートに危険度を返す。ゲートを通った行をクライアントが実行し、変化した画面が次のフレームとして計画モデルに戻る。</title>
+<defs><marker id="arr-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect class="dash" x="212" y="10" width="512" height="315" rx="10"/><text x="228" y="34" class="small">ブレーン（Python、手元で動く）</text>
+<rect x="10" y="50" width="170" height="70" rx="8"/><text x="95" y="81" text-anchor="middle">声・文字</text><text x="95" y="102" text-anchor="middle" class="small">話している途中も確認</text>
+<rect x="10" y="220" width="170" height="80" rx="8"/><text x="95" y="255" text-anchor="middle">画面</text><text x="95" y="277" text-anchor="middle" class="small">変化したフレームだけ</text>
+<rect x="235" y="50" width="190" height="70" rx="8"/><text x="330" y="81" text-anchor="middle">即時コマンド照合</text><text x="330" y="102" text-anchor="middle" class="small">モデルを呼ばない</text>
+<rect x="235" y="220" width="190" height="80" rx="8"/><text x="330" y="255" text-anchor="middle">計画モデル</text><text x="330" y="277" text-anchor="middle" class="small">コマンドを 1 行ずつ書く</text>
+<rect class="fix" x="505" y="45" width="200" height="80" rx="8"/><text x="605" y="80" text-anchor="middle">安全ゲート</text><text x="605" y="102" text-anchor="middle" class="small">許可・確認・拒否</text>
+<rect class="alt" x="505" y="220" width="200" height="80" rx="8"/><text x="605" y="255" text-anchor="middle">判定モデル</text><text x="605" y="277" text-anchor="middle" class="small">危険か・完了したか など</text>
+<rect x="770" y="50" width="180" height="70" rx="8"/><text x="860" y="81" text-anchor="middle">クライアント</text><text x="860" y="102" text-anchor="middle" class="small">マウスとキーの入力</text>
+<rect x="770" y="220" width="180" height="80" rx="8"/><text x="860" y="265" text-anchor="middle">操作対象のアプリ</text>
+<path d="M180,85 L231,85" marker-end="url(#arr-f)"/>
+<path d="M425,85 L501,85" marker-end="url(#arr-f)"/><text x="463" y="76" text-anchor="middle" class="edge-label">一致</text>
+<path d="M330,120 L330,216" marker-end="url(#arr-f)"/><text x="340" y="172" class="edge-label">一致しない</text>
+<path d="M180,260 L231,260" marker-end="url(#arr-f)"/>
+<path d="M425,240 L525,130" marker-end="url(#arr-f)"/><text x="487" y="194" class="edge-label">1 行ずつ</text>
+<path class="in" d="M620,220 L620,130" marker-end="url(#arr-f)"/><text x="630" y="180" class="edge-label in">危険度</text>
+<path d="M705,85 L766,85" marker-end="url(#arr-f)"/>
+<path d="M860,120 L860,216" marker-end="url(#arr-f)"/>
+<path class="back" d="M860,300 L860,350 L95,350 L95,305" marker-end="url(#arr-f)"/><text x="478" y="373" text-anchor="middle" class="edge-label">変化した画面が次の判断材料になる</text>
+</svg>
+<figcaption>README の「How it works」と <code>src/freefall/</code> の <code>instant.py</code>、<code>brain/loop.py</code>、<code>safety/gate.py</code> をもとに作図。</figcaption>
+</figure>
+<h3>体感を速くする工夫</h3>
+<ul>
+<li><strong>行ごとの実行</strong>：モデルが 2 行目を書いている間に、1 行目のクリックが実行されます。</li>
+<li><strong>判定を別モデルに分ける</strong>：「自分への依頼か」「終わったか」「危険か」のような短い問いは、判定専用のモデルに聞きます。README には、同じ画面への 5 問が OpenAI Decisions API で 736 ms、Responses API では最初の文字まで 2,619 ms という例があります。1 回だけの計測で、ベンチマークではないと断っています。</li>
+<li><strong>完了の早期判定</strong>：操作した後、次の計画と並行して「依頼全体が終わったか」を聞き、確度が 0.8 以上ならそこで終えます。</li>
+</ul>
+<h3>止まる条件</h3>
+<p>計画の繰り返しは、既定で 6 回まで、Drive と CLI の <code>--live</code> では 10 回までです。1 回に書くコマンドは 6 行までとモデルに指示し、全体は 120 秒で打ち切ります。画面が変わらないまま同じ操作を繰り返すと、3 度目は実行しません。</p>
+</section>
+
+<section id="commands" aria-labelledby="commands-title">
+<h2 class="sec-head" id="commands-title">04 — コマンド：モデルもユーザーも同じ小さな文法を使う</h2>
+<p>座標はスクリーンショットのピクセルです。対象アプリのアクセシビリティ要素が取れたときは <code>#N</code> の番号でも指定でき、クライアントは実行の直前に要素を読み直して、変わっていれば拒否します。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>種類</th><th>コマンド</th></tr></thead>
+<tbody>
+<tr><td>マウス</td><td><code>move X Y</code>、<code>click X Y</code>、<code>double X Y</code>、<code>drag X1 Y1 X2 Y2</code>、<code>scroll X Y DX DY</code></td></tr>
+<tr><td>キーボード</td><td><code>type "text"</code>、<code>press cmd+l</code>、<code>hold KEY</code>、<code>release KEY</code></td></tr>
+<tr><td>要素を指定</td><td><code>press #N</code>、<code>type #N "text"</code>、<code>focus #N</code></td></tr>
+<tr><td>開く</td><td><code>open "Safari"</code>、<code>open "Downloads"</code></td></tr>
+<tr><td>進行と記録</td><td><code>wait MS</code>、<code>inspect X Y W H</code>（拡大して見る）、<code>task add "..."</code>、<code>note "..."</code>、<code>say "..."</code>、<code>done "..."</code></td></tr>
+<tr><td>画面に描く</td><td><code>point X Y "label"</code>、<code>circle X Y R</code>、<code>arrow X1 Y1 X2 Y2</code>、<code>highlight X Y W H</code>、<code>clear</code></td></tr>
+</tbody></table></div>
+<h3>即時コマンド：モデルを呼ばない定型の依頼</h3>
+<p>次のような依頼は、ブレーンが文字列の照合だけで上のコマンドに変えます。キーもネットワークも要りません。README は照合から実行までを約 1 ミリ秒としています。安全ゲートとモードの制限は同じように効きます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>依頼</th><th>実行されるもの</th></tr></thead>
+<tbody>
+<tr><td>scroll down ／ scroll up 5</td><td><code>scroll</code></td></tr>
+<tr><td>next tab ／ previous tab</td><td><code>press control+tab</code> ／ <code>press control+shift+tab</code></td></tr>
+<tr><td>click ／ right click</td><td>話すキーを離した時点のポインタ位置でクリック</td></tr>
+<tr><td>type hello</td><td><code>type "hello"</code></td></tr>
+<tr><td>open Safari</td><td><code>open "Safari"</code></td></tr>
+<tr><td>again ／ a little more</td><td>15 秒以内なら直前のスクロールを同じ量 ／ 半分の量で繰り返す</td></tr>
+</tbody></table></div>
+<p>照合できるのは主に英語の言い回しです。日本語の依頼は計画モデルに渡ります。</p>
+</section>
+
+<section id="modes" aria-labelledby="modes-title">
+<h2 class="sec-head" id="modes-title">05 — 4 つのモード：ポインタを動かすか、入力するかで選ぶ</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>モード</th><th>すること</th><th class="nw">ポインタ</th><th>自分で操作したとき</th></tr></thead>
+<tbody>
+<tr><td><strong>Dry-run</strong></td><td>操作する場所を表示するだけで、入力は送らない。CLI の既定</td><td class="nw">動かない</td><td>実行中のコマンドが止まる</td></tr>
+<tr><td><strong>Background</strong></td><td>対象アプリにアクセシビリティ経由で操作を送る。使えなければ、そのアプリ宛てに入力を送る。アプリの既定</td><td class="nw">動かない</td><td>止まらない。別のアプリで作業を続けられる</td></tr>
+<tr><td><strong>Drive</strong></td><td>本物のマウスとキーボードを動かす。設定で許可してから使う</td><td class="nw">動く</td><td>止まり、押したままのキーとボタンを離す</td></tr>
+<tr><td><strong>Guide</strong></td><td>場所を指し、丸や矢印を描いて説明する。クリックも入力もしない</td><td class="nw">動かない</td><td>止まらない。操作するのはユーザー</td></tr>
+</tbody></table></div>
+<p>どのモードでも、1 秒以内に <kbd>Esc</kbd> を 2 回押すと全部止まります。Background はマウスやキーに触れても止まらないので、止める手段としてこの操作を覚えておきます。</p>
+</section>
+
+<section id="safety" aria-labelledby="safety-title">
+<h2 class="sec-head" id="safety-title">06 — 安全ゲート：コマンドを 1 行ずつ調べ、取り消せない操作だけ確認する</h2>
+<p>確認の対象は、送信、削除、購入と支払い、認証情報の入力です。それ以外は確認なしで実行されます。<code>safety/gate.py</code> は、各行を次の順で調べます。</p>
+<ol class="route">
+<li><strong>拒否</strong>：<code>rm -rf</code>、<code>sudo</code>、<code>curl … | sh</code> のような危険なシェル文字列の入力は、確認も出さずに断ります。</li>
+<li><strong>必ず確認</strong>：<code>cmd+delete</code> などの削除キー、<code>cmd+return</code> などの送信キー、改行を含む文字入力です。</li>
+<li><strong>確認を省く近道</strong>：ごく普通の名前が付いたテキスト欄に、番号指定で 1 行入力する場合だけは、判定モデルを待たずに通します。パスワードやカード番号を思わせる名前の欄は対象外です。</li>
+<li><strong>危険度の採点</strong>：判定モデルが 0〜1 で採点し、0.6 以上なら確認します。2.5 秒で返らないか失敗した場合は、手元の単語ベースの判定に切り替えます。点数が壊れていれば確認に回します。</li>
+<li><strong>名前による下限</strong>：「Send」「Delete」「Pay」のような名前のボタンは、点数が低くても確認します。</li>
+</ol>
+<p>5 番目の規則には理由があります。ソースのコメントによると、同じ「Delete selected」ボタンへの操作が 0.93、0.70、0.36 と揺れ、0.36 のときに確認なしで削除されたことがありました。</p>
+<div class="ve-callout"><strong>時間切れは「実行しない」です。</strong>アプリの確認表示には Cancel と Now が出ます。Now を押さずにカウントダウン（既定 3 秒、1〜10 秒で変更可）が終わると、その操作は行われません。</div>
+<p>確認は設定でまとめて切れますが、1 番目の拒否は残ります。作業フォルダの <code>freefall.toml</code> からは、確認の無効化、送信先の変更、キーの指定などができません。クローンしたリポジトリに設定を書き換えられないようにするためです。</p>
+</section>
+
+<section id="data" aria-labelledby="data-title">
+<h2 class="sec-head" id="data-title">07 — 送信されるデータ：既定は画面全体、Private モードで 1 つのアプリに絞れる</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>データ</th><th>画面全体（既定）</th><th>Private モード</th></tr></thead>
+<tbody>
+<tr><td>画面</td><td>使用中のディスプレイの全ウィンドウ</td><td>選んだアプリのウィンドウだけ。残りは黒</td></tr>
+<tr><td>音声</td><td>話すキーを押している間。Live 中は常時</td><td>同じ</td></tr>
+<tr><td>画面の文字情報</td><td>操作中のアプリ。パスワード欄は読まない</td><td>選んだアプリだけ。パスワード欄は読まない</td></tr>
+</tbody></table></div>
+<p>送り先は役割ごとに分かれます。計画モデルをローカルにしても、判定や音声認識がクラウドのままなら、画面や声は外に出ます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>役割</th><th>既定</th><th>受け取るもの</th></tr></thead>
+<tbody>
+<tr><td>計画モデル</td><td><code>openrouter:google/gemini-3.1-flash-lite</code></td><td>最新の画面、依頼、画面の文字情報、アプリ別メモ</td></tr>
+<tr><td>判定モデル</td><td><code>openai:gpt-6-luna</code>。キーがなければ手元の判定</td><td>操作の内容と画面</td></tr>
+<tr><td>音声認識</td><td><code>openai:gpt-4o-mini-transcribe</code></td><td>話すキーを押している間の声</td></tr>
+<tr><td>Live モデル</td><td><code>gemini-live:gemini-4-live</code>（Live を使うときだけ）</td><td>声と画面。話している間は毎秒約 1 枚</td></tr>
+</tbody></table></div>
+<h3>すべて手元で済ませる設定</h3>
+<ul>
+<li>計画モデルを <code>ollama:</code>、<code>lmstudio:</code>、<code>vllm:</code> のいずれかにする（サーバーも手元に置く）。</li>
+<li>判定モデルを <code>local</code> にする。</li>
+<li>音声認識を手元のモデルにするか、文字で頼む。</li>
+<li>Live を使わない。</li>
+</ul>
+<p>プロジェクトは、開発元への利用状況の送信はないとしています。アプリが保存した API キーはキーチェーンに入り、ファイルやログには書かれません。</p>
+</section>
+
+<section id="models" aria-labelledby="models-title">
+<h2 class="sec-head" id="models-title">08 — モデルの選択：<code>提供元:モデル名</code> の文字列で切り替える</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>指定</th><th>使うもの</th></tr></thead>
+<tbody>
+<tr><td><code>openai:</code> ／ <code>anthropic:</code> ／ <code>gemini:</code></td><td>各社の API を直接呼ぶ</td></tr>
+<tr><td><code>openrouter:</code></td><td>OpenRouter 上の任意のモデル。キー 1 つで多くのモデルを試せる</td></tr>
+<tr><td><code>deepseek:</code></td><td>DeepSeek。<code>deepseek-v4-pro</code> は画像を読めない</td></tr>
+<tr><td><code>chatgpt:</code></td><td>ChatGPT の契約を使う。サインイン済みの Codex CLI を、シェルなどを禁じた状態で呼び出す</td></tr>
+<tr><td><code>gemini-computer-use:</code></td><td>Gemini Computer Use。返ってきた操作を Freefall のコマンドに変換する</td></tr>
+<tr><td><code>ollama:</code> ／ <code>lmstudio:</code> ／ <code>vllm:</code> ／ <code>openai-compatible:</code></td><td>ローカル、または自分で立てたサーバー</td></tr>
+</tbody></table></div>
+<p><code>chatgpt:</code> は音声認識を含みません。声で頼むには、OpenAI のキーを足すか、手元の音声モデルを入れます。</p>
+<p>アプリ別メモを使うと、特定のアプリでだけ効く指示を渡せます。1 アプリに 5 件、10 アプリまでで、確認を無効にすることはできません。</p>
+<div class="ve-code-block"><pre><code>freefall notes add Mail "Sign emails with 'Best, Sam'"
+freefall notes                  <span class="c"># 一覧</span>
+freefall notes remove Mail</code></pre></div>
+</section>
+
+<section id="voice" aria-labelledby="voice-title">
+<h2 class="sec-head" id="voice-title">09 — 音声と Live：話すキーを押す方式が基本、常時接続はプレビュー</h2>
+<h3>手元で文字起こしする</h3>
+<p>アプリの Settings ＞ Voice か、次のコマンドでモデルを入れます。ダウンロード後は、音声を外に送らずに文字起こしできます。</p>
+<div class="ve-code-block"><pre><code>freefall speech-model install whisper:small
+freefall serve --stt whisper:small</code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>モデル</th><th class="r">容量</th><th>対応言語</th></tr></thead>
+<tbody>
+<tr><td><code>parakeet:v3</code></td><td class="r">670 MB</td><td>ヨーロッパの 25 言語。プロジェクトの推奨だが、日本語は含まない</td></tr>
+<tr><td><code>canary:180m-flash</code></td><td class="r">580 MB</td><td>英語、フランス語、ドイツ語、スペイン語</td></tr>
+<tr><td><code>whisper:small</code></td><td class="r">250 MB</td><td>99 言語。単語だけの発話には弱い</td></tr>
+<tr><td><code>whisper:turbo</code></td><td class="r">1.1 GB</td><td>99 言語。Intel Mac では遅い</td></tr>
+</tbody></table></div>
+<p>日本語で使うなら Whisper 系を選びます。自分で立てた whisper.cpp サーバーにつなぐ <code>--stt whisper-local</code> もあり、こちらは <code>127.0.0.1</code> と <code>::1</code> 以外への接続を拒みます。クラウドの音声認識で短い発話が別の言語と誤認されるときは、<code>stt_language = "ja"</code> を設定します。</p>
+<h3>Live モード</h3>
+<p>1 つのリアルタイムモデルに声と画面をつなぎ続け、話している途中から操作させます。モデルは要素を言葉で指定し、Freefall がアクセシビリティ情報から位置を探します。見つからなければ画像で探すモデルを使います。操作は同じ安全ゲートを通ります。</p>
+<p>Live はプレビュー扱いです。README は、実モデルでの結果は計測中で、OpenAI Realtime への接続は本番の API でまだ試していないと書いています。手元の音声認識を使っている間は、Live を開始できません。なお、CLI の <code>--live</code> は「実際に入力を送る」という意味で、Live モードとは別のものです。</p>
+</section>
+
+<section id="mcp" aria-labelledby="mcp-title">
+<h2 class="sec-head" id="mcp-title">10 — MCP サーバー：ほかのエージェントに画面と操作を貸す</h2>
+<div class="ve-code-block"><pre><code><span class="c"># Claude Code に登録する</span>
+claude mcp add freefall -- freefall mcp</code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>ツール</th><th>働き</th></tr></thead>
+<tbody>
+<tr><td><code>freefall_observe</code></td><td>最新の画面、モード、タスクを返す</td></tr>
+<tr><td><code>freefall_run_task</code></td><td>文章でタスクを始め、ID を返す</td></tr>
+<tr><td><code>freefall_task_status</code> ／ <code>freefall_tasks</code></td><td>1 件の状況、または一覧</td></tr>
+<tr><td><code>freefall_act</code></td><td>コマンド行を直接送る</td></tr>
+<tr><td><code>freefall_decide</code></td><td>今の画面について判定モデルに質問する</td></tr>
+<tr><td><code>freefall_point</code></td><td>1 回分のマウス操作を、別途用意するポインタ用モデルに任せる</td></tr>
+<tr><td><code>freefall_set_mode</code> ／ <code>freefall_stop</code></td><td>モードの切り替え ／ 停止</td></tr>
+</tbody></table></div>
+<p>実際に操作できるのは、<code>freefall serve</code> が動き、アプリがつながっているときだけです。アプリがなければ自分で画面を取得し、Dry-run だけで動きます。アプリがつながっている場合、モードを指定しないタスクはアプリの今のモードで動きます。既定では Background なので、実際に操作が行われます。</p>
+<p>HTTP で使うときは <code>FREEFALL_MCP_TOKEN</code> を設定し、<code>freefall mcp --http 127.0.0.1:8766</code> で起動します。このトークンを持つ相手は画面を見られるため、信頼できるクライアントにだけ渡します。</p>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<h2 class="sec-head" id="cli-title">11 — CLI と計測：既定は Dry-run、<code>--live</code> で実行する</h2>
+<div class="ve-code-block"><pre><code>export OPENROUTER_API_KEY=...
+
+<span class="c"># 実行予定のコマンドを表示するだけ</span>
+freefall run --dry-run --text "search for Jev in the browser" \
+  --provider openrouter:anthropic/claude-haiku-5.5 --decider local
+
+<span class="c"># 実際に操作する（開始前に確認が出る）</span>
+freefall run --live --text "search for Jev in the browser" \
+  --provider openrouter:anthropic/claude-haiku-5.5 --decider local
+
+freefall replay runs/           <span class="c"># 直近の実行の時間表</span>
+freefall doctor --ping          <span class="c"># 各提供元に短い問い合わせを送る（課金されることがある）</span></code></pre></div>
+<p><code>--decider local</code> は手元の単語ベースの判定です。OpenAI のキーがあれば <code>openai:gpt-6-luna</code> を指定できます。CLI では、画面収録などの権限を、実行するターミナルに与えます。</p>
+<p>操作ごとの所要時間は、次の 6 区間に分けて手元の JSONL に残ります。遅い原因がモデルなのかアプリなのかを見分けられます。アプリ経由の実行は既定では記録されず、<code>freefall serve --runs-dir</code> を付けたときだけ残ります。記録には依頼文や入力した文字も含まれるので、共有するときは注意が必要です。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>区間</th><th>測るもの</th></tr></thead>
+<tbody>
+<tr><td>observation</td><td>画面を取得してから、モデルに送るまで</td></tr>
+<tr><td>transport</td><td>送信から、応答が始まるまで</td></tr>
+<tr><td>inference</td><td>応答の開始から、その行の最初の文字まで</td></tr>
+<tr><td>dispatch</td><td>行の完成から、入力を送るまで（安全ゲートを含む）</td></tr>
+<tr><td>app_response</td><td>入力から、画面が変わるまで</td></tr>
+<tr><td>feedback</td><td>変わった画面が、次の問い合わせに載るまで</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="platforms" aria-labelledby="platforms-title">
+<h2 class="sec-head" id="platforms-title">12 — Windows と Linux：プレビュー版で、動作確認は途上</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th></th><th>Windows</th><th>Linux</th></tr></thead>
+<tbody>
+<tr><td>配布</td><td>MSI（x64、署名なし）</td><td>AppImage（x86_64）</td></tr>
+<tr><td>画面の取得</td><td>Windows.Graphics.Capture</td><td>X11、または Wayland のポータル</td></tr>
+<tr><td>要素の読み取り</td><td>UI Automation</td><td>AT-SPI</td></tr>
+<tr><td>既定のモード</td><td>Dry-run</td><td>Dry-run</td></tr>
+</tbody></table></div>
+<p>どちらも Rust 製のコマンドラインのクライアントです。画面への描画は macOS だけで使えます。どちらのクライアントも、今のところ Drive を受け付けません。確認を表示する画面がないため、送信や削除のように確認が要る操作はすべて断られます。</p>
+<p>Windows の README には、実機でまだ動かしていない部分が列挙されています。利用者からは、Background の操作で対象ウィンドウが前面に出てしまう（<a href="https://github.com/walidboulanouar/freefall/issues/747">#747</a>）、実行中にディスプレイの配置を変えると位置がずれる（<a href="https://github.com/walidboulanouar/freefall/issues/748">#748</a>）という報告が出ています。</p>
+</section>
+
+<section id="dev" aria-labelledby="dev-title">
+<h2 class="sec-head" id="dev-title">13 — 構成と開発：1 つのプロトコルを 3 言語の実装で共有する</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>場所</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>src/freefall/</code></td><td>ブレーン（Python）。計画、判定、安全ゲート、音声、MCP、CLI</td></tr>
+<tr><td><code>app/</code></td><td>macOS アプリと、画面なしのクライアント（Swift）</td></tr>
+<tr><td><code>clients/</code></td><td>Windows と Linux のクライアント（Rust）</td></tr>
+<tr><td><code>protocol/</code></td><td>ブレーンとクライアントの通信を定めた JSON Schema</td></tr>
+</tbody></table></div>
+<p>モデルの提供元ごとの SDK は使わず、HTTP を直接呼ぶ薄いアダプターにしています。依存パッケージはバージョンを固定しています。変更は <code>make ci</code> を通す決まりで、lint、プロトコルの検査、Python・Rust・Swift のテスト、脆弱性と秘密情報の検査が走ります。テストはネットワークも実際の入力も使いません。</p>
+<p>新しい提供元を足すときは、<code>providers/</code> にアダプターを置き、<code>VENDORS</code> に登録し、キーの環境変数名とテストを加えます。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">14 — 注意点：公開直後で、README は配布版より先に進んでいる</h2>
+<ul>
+<li><strong>とても新しい</strong>：最初のコミットは 2026-12-15 です。翌日の時点で 0.2.0 が出ており、仕様も変わり続けています。まず Dry-run と Private モードで試すのが無難です。</li>
+<li><strong>README にあって v0.2.0 にない機能がある</strong>：URL やメールの下書きを開く <code>open</code>、判定モデル <code>nemotron</code> は、v0.2.0 のタグより後に main へ入りました。使うにはソースから作ります。</li>
+<li><strong>ルーチンはまだアプリから使えない</strong>：成功した操作を保存して <code>run 名前</code> で再生する仕組みが、main のブレーンとプロトコルに入りました。確認したコミットの macOS アプリには、保存や実行の画面がありません。</li>
+<li><strong>「成功」と出ても結果を見る</strong>：0.1.0 では、Background の文字入力が成功と表示されたのに、何も入力されていない例が報告されました（<a href="https://github.com/walidboulanouar/freefall/issues/214">#214</a>）。修正はレビュー中とされ、確認時点で issue は開いたままです。</li>
+<li><strong>確認は万能ではない</strong>：危険かどうかはモデルの採点と単語の一覧で決めます。画面の文章を指示として扱わないようモデルに伝えていますが、これは指示文による対策です。重要なアカウントを開いた画面では、つきっきりで見る必要があります。</li>
+<li><strong>自動更新は動かない</strong>：更新の確認機能はありますが、署名用の公開鍵がまだ登録されていません。新しい版は Releases から入れ直します。</li>
+<li><strong>署名がない</strong>：macOS 版は Apple の公証を、Windows 版はコード署名を受けていません。</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">15 — 出典</h2>
+<ul>
+<li><a href="https://github.com/walidboulanouar/freefall">walidboulanouar/freefall</a>：<code>README.md</code>、<code>SECURITY.md</code>、<code>CONTRIBUTING.md</code></li>
+<li><a href="https://github.com/walidboulanouar/freefall/releases/tag/v0.2.0">v0.2.0 のリリースノート</a></li>
+<li><code>src/freefall/</code> の <code>safety/gate.py</code>、<code>brain/loop.py</code>、<code>brain/prompt.py</code>、<code>instant.py</code>、<code>config.py</code>、<code>clock.py</code>、<code>mcp/</code></li>
+<li><code>clients/MONOREPO.md</code>、<code>clients/windows/README.md</code>、<code>protocol/README.md</code></li>
+<li><a href="https://walidboulanouar.github.io/freefall/what-leaves-your-computer/">What leaves your computer</a>（公式サイト）</li>
+</ul>
+<p class="source-note">確認日 2026-12-16、コミット <a href="https://github.com/walidboulanouar/freefall/commit/736c837">736c837</a>（v0.2.0 の 2 コミット後）。ソースと文書を読んでまとめたもので、アプリの実行や性能の再計測はしていない。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
