@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>t3os — 余った PC をコーディングエージェント専用機にする Ubuntu ベースの環境</title>
+  <meta name="description" content="pingdotgg/t3os の解説。Ubuntu 26.04 Server に Claude Code、Codex、T3 Code を加え、余った PC をエージェント専用機にするスクリプト群。セットアップ、インストールの仕組み、セッションごとの専用画面、ディスク構成、日常の操作、更新、セキュリティ、既知の問題。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="t3os — 余った PC をコーディングエージェント専用機にする Ubuntu ベースの環境">
+  <meta property="og:description" content="pingdotgg/t3os の解説。Ubuntu 26.04 Server に Claude Code、Codex、T3 Code を加え、余った PC をエージェント専用機にするスクリプト群。セットアップ、インストールの仕組み、セッションごとの専用画面、ディスク構成、日常の操作、更新、セキュリティ、既知の問題。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/t3os.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="t3os — 余った PC をコーディングエージェント専用機にする Ubuntu ベースの環境">
+  <meta name="twitter:description" content="pingdotgg/t3os の解説。Ubuntu 26.04 Server に Claude Code、Codex、T3 Code を加え、余った PC をエージェント専用機にするスクリプト群。セットアップ、インストールの仕組み、セッションごとの専用画面、ディスク構成、日常の操作、更新、セキュリティ、既知の問題。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.52 0.13 42);
+      --chart-2: oklch(0.52 0.09 235);
+      --chart-3: oklch(0.4 0.11 42);
+      --chart-4: oklch(0.55 0.1 130);
+      --chart-5: oklch(0.55 0.15 25);
+      --code-bg: var(--muted);
+      --code-text: #6b3216;
+      --font-body: 'Familjen Grotesk', 'Hiragino Sans', system-ui, sans-serif;
+      --font-mono: 'Spline Sans Mono', 'SF Mono', Consolas, monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.8 0.11 52);
+        --chart-2: oklch(0.8 0.08 235);
+        --chart-3: oklch(0.88 0.07 52);
+        --chart-4: oklch(0.8 0.1 130);
+        --chart-5: oklch(0.75 0.14 25);
+        --code-bg: #0f0f0f;
+        --code-text: #f3cdb4;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--hero {
+      background: color-mix(in srgb, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in srgb, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in srgb, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in srgb, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 30rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 1.75rem; line-height: 1.2; }
+    .ve-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; line-height: 1.6; color: var(--muted-foreground); }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout.warn { border-left-color: var(--chart-5); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.52 0.13 42 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.8 0.11 52 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; text-wrap: balance; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; max-width: 52rem; }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.35rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    code { font-family: var(--font-mono); font-size: 0.78rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    code, .graph-example .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .ve-code-block { margin: 1rem 0; }
+    .ve-code-block pre code { display: block; background: transparent; border-radius: 0; color: var(--code-text); padding: 0; tab-size: 2; }
+    .ve-code-block .c { color: var(--text-dim); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    .hero-title { font-size: clamp(1.3rem, 2.6vw, 1.95rem); line-height: 1.5; margin: .3rem 0 1rem; }
+    .eyebrow { font-family: var(--font-mono); color: var(--chart-1); font-size: .7rem; letter-spacing: .08em; }
+    .graph-example { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+    .graph-example svg { display: block; width: 100%; height: auto; color: var(--foreground); }
+    .graph-example rect { fill: var(--muted); stroke: var(--border); }
+    .graph-example .fix { fill: color-mix(in srgb, var(--card) 88%, var(--chart-1)); stroke: var(--chart-1); }
+    .graph-example .alt { fill: color-mix(in srgb, var(--card) 88%, var(--chart-2)); stroke: var(--chart-2); }
+    .graph-example .dash { fill: none; stroke: var(--ring); stroke-dasharray: 5 4; }
+    .graph-example path { fill: none; stroke: var(--chart-1); stroke-width: 2; }
+    .graph-example path.in { stroke: var(--chart-2); }
+    .graph-example path.back { stroke-dasharray: 6 4; }
+    .graph-example text { fill: currentColor; font-family: var(--font-body); font-size: 15px; }
+    .graph-example .small { font-size: 12px; }
+    .graph-example .mono { font-family: var(--font-mono); font-size: 11px; }
+    .graph-example .edge-label { fill: var(--chart-1); font-size: 12px; }
+    .graph-example .edge-label.in { fill: var(--chart-2); }
+    figcaption { font-size: .8rem; color: var(--text-dim); margin-top: .75rem; }
+    .ve-table-wrap { overflow-x: auto; margin: 1rem 0; }
+    .ve-table-wrap table { min-width: 560px; font-size: .875rem; }
+    .ve-table-wrap td { vertical-align: top; }
+    .ve-table-wrap td:first-child { white-space: nowrap; }
+    .ve-table-wrap .nw { white-space: nowrap; }
+    .ve-table-wrap.wrap-first td:first-child { white-space: normal; }
+    .ve-table-wrap td.r, .ve-table-wrap th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .ve-callout { margin: 1rem 0; font-size: .9rem; }
+    .steps { padding-left: 1.5rem; }
+    .steps > li { padding-left: .5rem; margin-bottom: 1.25rem; }
+    .steps > li::marker { color: var(--chart-1); font-weight: 600; font-family: var(--font-mono); }
+    .steps h3 { margin: 0 0 .4rem; }
+    .tier { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; margin: 1rem 0; }
+    .tier > li { margin: 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: .875rem; }
+    .tier > li strong { display: block; font-size: .95rem; margin-bottom: .2rem; }
+    kbd { font-family: var(--font-mono); font-size: 0.75rem; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; padding: 1px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
+    h2 code { font-size: 1em; }
+    .source-note { font-size: .8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+    .skip-link { position: absolute; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--card); z-index: 20; }
+    .skip-link:focus { top: 1rem; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+    @media (max-width: 640px) {
+      body { padding: 20px; }
+      .toc { margin-inline: -20px; padding-inline: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .ve-card { padding: 1rem; }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="目次"><div class="toc-title">t3os</div>
+<a href="#overview">概要</a>
+<a href="#fit">向く人・向かない人</a>
+<a href="#why">通常の PC との違い</a>
+<a href="#setup">セットアップ</a>
+<a href="#install">インストールの仕組み</a>
+<a href="#screens">エージェント専用の画面</a>
+<a href="#contents">入るものとディスク構成</a>
+<a href="#daily">日常の使い方</a>
+<a href="#updates">更新</a>
+<a href="#security">セキュリティ</a>
+<a href="#cautions">制限と既知の問題</a>
+<a href="#sources">出典</a>
+</nav>
+<main class="main" id="main">
+<p><a href="../index.html">← 資料一覧</a></p>
+<h1>t3os</h1>
+<p class="subtitle">pingdotgg/t3os · Alpha Release 0.0.6 · Ubuntu 26.04 Server ベース · Intel / AMD 64 ビット PC 用 · MIT</p>
+
+<section id="overview" aria-labelledby="overview-title">
+<h2 class="sec-head" id="overview-title">01 — 余った PC を、コーディングエージェント専用機にする</h2>
+<div class="ve-card ve-card--hero">
+<span class="eyebrow">UBUNTU 26.04 · CLAUDE CODE · CODEX · T3 CODE</span>
+<p class="hero-title"><strong>承認の境界を「コマンドごと」から「PC ごと」に移す。エージェントは PC の中で何でもでき、人は別の PC から指示する。</strong></p>
+<p>t3os は、USB メモリから PC に Ubuntu 26.04 Server を入れ、エージェントが必要とするツールと設定を加えるスクリプト群です。新しい Linux ディストリビューションではありません。作者の Theo は README で「Ubuntu 26.04 の上に載せたハックの寄せ集め」と書いています。</p>
+<p>入れた PC では <code>sudo</code> にパスワードが要らず、スリープせず、エージェントのセッションごとに専用の画面が用意されます。人は手元の PC から T3 Code か SSH でつなぎます。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">30〜60 分</div><div class="ve-kpi-card__label">セットアップの目安（大半は待ち時間）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">8 GB</div><div class="ve-kpi-card__label">必要な RAM</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">128 GB</div><div class="ve-kpi-card__label">必要なディスク（256 GB 以上を推奨）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">12</div><div class="ve-kpi-card__label">画面を操作する <code>desktop</code> MCP のツール数</div></div>
+</div>
+<div class="ve-callout warn"><strong>インストールすると PC のディスクは消えます。</strong>元の OS とファイルは t3os では戻せません。アルファ版で、ロールバックもバックアップ機能もありません。導入前に<a href="#security">セキュリティ</a>と<a href="#cautions">制限と既知の問題</a>を確認してください。</div>
+</section>
+
+<section id="fit" aria-labelledby="fit-title">
+<h2 class="sec-head" id="fit-title">02 — 向く人・向かない人</h2>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>向く</th><th>向かない</th></tr></thead>
+<tbody>
+<tr><td>使っていない Intel / AMD の PC がある</td><td>PC が 1 台しかない</td></tr>
+<tr><td>エージェントを長時間、または複数並行で動かす</td><td>その PC の前に座って普段使いもしたい</td></tr>
+<tr><td>権限の確認やツール不足で作業が止まっている</td><td>安定した保守とロールバックが要る</td></tr>
+<tr><td>その PC に私的なデータやログインを置かずに済む</td><td>ディスクの暗号化が必須</td></tr>
+</tbody></table></div>
+<p>ARM の PC では動きません。ノート PC、古い PC、Intel Mac は未検証です。VPS（レンタルサーバー）には対応していません。</p>
+</section>
+
+<section id="why" aria-labelledby="why-title">
+<h2 class="sec-head" id="why-title">03 — 通常の PC で止まる原因と、t3os の対処</h2>
+<p>開発側は、数か月分のエージェントのログを読み、遅さの原因はモデルよりも PC の側に多かったと説明しています。通常の PC は、パスワードを打ち、確認を押し、画面を見る人がいる前提で作られています。</p>
+<div class="ve-table-wrap wrap-first"><table>
+<thead><tr><th>通常の PC で起きること</th><th>t3os での扱い</th></tr></thead>
+<tbody>
+<tr><td>ツールがなく、エージェントが代替で済ませるか手順を飛ばす</td><td>主な開発ツールを最初から入れる。足りなければ入れるよう、エージェント向けの指示書に書く</td></tr>
+<tr><td><code>sudo</code> のパスワードで止まる</td><td>パスワードなしで通す</td></tr>
+<tr><td>画面がなく、アプリを見ないまま変更する</td><td>セッションごとに専用画面を作り、撮影・クリック・入力のツールを渡す</td></tr>
+<tr><td>複数のエージェントが同じマウスを動かす</td><td>画面・マウス・キーボードをセッションごとに分ける</td></tr>
+<tr><td>スリープや夜間のクラッシュで作業が止まる</td><td>スリープを切る。クラッシュやハングのあとは自動で再起動する</td></tr>
+<tr><td>作業ごとの複製でディスクが埋まる</td><td>プロジェクト、キャッシュ、worktree を 1 つの XFS に置き、ハードリンクや領域を共有するコピーを使えるようにする</td></tr>
+<tr><td>Ubuntu の制限でブラウザや Electron のサンドボックスが起動しない</td><td>その制限（非特権ユーザー名前空間のブロック）を外す</td></tr>
+<tr><td>監視できるファイル数の上限で開発サーバーが落ちる</td><td>上限を引き上げる</td></tr>
+</tbody></table></div>
+<p>README には、作者の環境では PC 起因のエラーが Mac と比べて約 70% 減ったとあります。測定方法は示されていないため、作者個人の体感値として読むのが妥当です。</p>
+</section>
+
+<section id="setup" aria-labelledby="setup-title">
+<h2 class="sec-head" id="setup-title">04 — セットアップ：手元のエージェントに任せる</h2>
+<h3>用意するもの</h3>
+<ul>
+<li>64 ビットの Intel / AMD PC（RAM 8 GB、ディスク 128 GB 以上）</li>
+<li>8 GB 以上の USB メモリ（中身は消える）</li>
+<li>USB メモリを作る Mac か Linux の PC（空き容量 約 10 GB）。Windows は WSL2 経由の手順があるが、実機での通し検証はされていない</li>
+<li>Claude か ChatGPT のアカウント、または API キー</li>
+<li>できれば有線 LAN。外から使うなら Tailscale（任意）</li>
+</ul>
+<ol class="steps">
+<li><h3>手元の PC のエージェントに依頼を貼る</h3>
+<p>T3 Code、Claude Code、Codex のどれかに、README の次の文を貼ります。</p>
+<div class="ve-code-block"><pre><code>Set up t3os for me. Run this command, then follow ~/t3os/setup/PLAYBOOK.md:
+curl -fsSL -o ~/t3os.tar.gz https://github.com/pingdotgg/t3os/releases/latest/download/t3os.tar.gz &amp;&amp; mkdir ~/t3os &amp;&amp; tar xzf ~/t3os.tar.gz -C ~ &amp;&amp; rm ~/t3os.tar.gz
+If ~/t3os already exists, use that folder.</code></pre></div></li>
+<li><h3>計画を読み、PC の名前を決めて「go」と返す</h3>
+<p>エージェントは手元の PC の設定を調べ、計画を 1 つ示します。計画には、消去する USB メモリと対象 PC のディスク、PC へコピーするログイン情報と鍵の一覧が入ります。「go」はこれらの消去とコピーへの同意になります。対象 PC に残したいファイルがあれば、「go」と返す前に別の場所へ退避してください。</p></li>
+<li><h3>USB メモリに書き込む</h3>
+<p>Mac ではターミナルが開きます。表示されたドライブを確かめ、<code>erase</code> と入力し、Mac のパスワードを入れます。</p></li>
+<li><h3>対象の PC を USB メモリから起動する</h3>
+<p>残したいディスクは先に外します。インストールが途中で止まる場合でも、起動中の Ubuntu がディスクの管理情報を書き換えることがあるためです。空のディスクなら自動で始まります。中身がある場合は止まるので、再起動してカウントダウン中にキーを押し、<strong>ERASE</strong> の項目を選びます。約 5 分で再起動し、画面が黒くなったら USB メモリを抜きます。</p></li>
+<li><h3>初回起動を待ち、サインインする</h3>
+<p>ツールの導入に通常 5〜15 分かかります。画面に <code>ready</code> と出て、もう一度再起動したら完了です。そのあと、エージェントの案内に沿って Codex、GitHub、T3 Code などを承認します。</p></li>
+</ol>
+<p>エージェントを使わない場合は、同じ工程を <code>docs/setup-by-hand.md</code> で進められます。設定ファイルを書いたあとの主なコマンドは次のとおりです。</p>
+<div class="ve-code-block"><pre><code><span class="c"># 手元の PC の ~/t3os で実行。disk4 は例。書き込み先は必ず確認する</span>
+T3OS_CONFIG=~/.config/t3os/build.env stick/build.sh
+stick/flash.sh disk4
+
+<span class="c"># PC の準備が終わり、~/.ssh/config に登録したあと。</span>
+<span class="c"># 名前とビルド ID が一致することを確かめてから次へ進む</span>
+ssh t3os 'hostname; cat /etc/t3os/build-id'
+stick/desktop.sh t3os
+bin/t3os-doctor t3os</code></pre></div>
+<div class="ve-callout"><strong>PC を消す前に試すなら仮想マシン。</strong><code>stick/build.sh</code> が作る ISO を、メモリ 8 GB、4 コア、空のディスク 64 GB 以上の仮想マシンで起動します。QEMU / KVM と Hyper-V で確認されています。Apple silicon の Mac では動きません。</div>
+</section>
+
+<section id="install" aria-labelledby="install-title">
+<h2 class="sec-head" id="install-title">05 — インストールの仕組み：持ち主ごとに ISO を作る</h2>
+<p>完成済みの ISO は配布されていません。SSH の公開鍵や Wi-Fi の設定を含む ISO を、手元の PC で毎回組み立てます。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="install-svg-title">
+<title id="install-svg-title">インストールの流れ。手元の PC で build.sh が ISO を作り、flash.sh が USB メモリに書く。対象の PC では early.sh がディスクを選び、Ubuntu のインストーラーがネットワークなしで動き、late.sh が t3os のファイルを写し、再起動後に t3os-firstboot がツールを入れる。最後に手元の PC から desktop.sh と github.sh を SSH で実行する。</title>
+<defs><marker id="arr-i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<text x="10" y="24" class="small">手元の PC</text>
+<rect class="alt" x="10" y="38" width="215" height="84" rx="8"/><text x="117" y="72" text-anchor="middle" class="mono">build.sh</text><text x="117" y="98" text-anchor="middle" class="small">Ubuntu＋設定＋追加分</text>
+<rect class="alt" x="255" y="38" width="215" height="84" rx="8"/><text x="362" y="72" text-anchor="middle" class="mono">flash.sh</text><text x="362" y="98" text-anchor="middle" class="small">USB へ書き、全バイト照合</text>
+<rect class="alt" x="735" y="38" width="215" height="84" rx="8"/><text x="842" y="72" text-anchor="middle" class="mono">desktop.sh · github.sh</text><text x="842" y="98" text-anchor="middle" class="small">SSH で仕上げ</text>
+<text x="10" y="194" class="small">エージェント専用 PC</text>
+<rect class="fix" x="10" y="208" width="215" height="84" rx="8"/><text x="117" y="242" text-anchor="middle" class="mono">early.sh</text><text x="117" y="268" text-anchor="middle" class="small">ディスクを選び、中身を確認</text>
+<rect class="fix" x="255" y="208" width="215" height="84" rx="8"/><text x="362" y="242" text-anchor="middle">Ubuntu の導入</text><text x="362" y="268" text-anchor="middle" class="small">ネットワークなし・約 5 分</text>
+<rect class="fix" x="500" y="208" width="205" height="84" rx="8"/><text x="602" y="242" text-anchor="middle" class="mono">late.sh</text><text x="602" y="268" text-anchor="middle" class="small">t3os の設定を写す</text>
+<rect class="fix" x="735" y="208" width="215" height="84" rx="8"/><text x="842" y="242" text-anchor="middle" class="mono">t3os-firstboot</text><text x="842" y="268" text-anchor="middle" class="small">ツールとエージェントを導入</text>
+<path d="M225,80 L251,80" marker-end="url(#arr-i)"/>
+<path d="M362,122 L362,165 L190,165 L190,204" marker-end="url(#arr-i)"/><text x="376" y="152" class="edge-label">USB から起動</text>
+<path d="M225,250 L251,250" marker-end="url(#arr-i)"/>
+<path d="M470,250 L496,250" marker-end="url(#arr-i)"/>
+<path d="M705,250 L731,250" marker-end="url(#arr-i)"/>
+<path d="M842,208 L842,126" marker-end="url(#arr-i)"/><text x="828" y="170" text-anchor="end" class="edge-label">ready のあと</text>
+</svg>
+<figcaption>上段は手元の PC、下段は対象の PC で動く。初回起動は手順ごとに完了を記録し、失敗しても終わった手順を飛ばして再開する。</figcaption>
+</figure>
+<ul>
+<li><strong>ディスクの選び方：</strong>60 GB 以上の内蔵 SSD のうち最大のものを選び、なければ最大の内蔵ディスクを使います。USB ドライブは選びません。ERASE は内蔵ディスクが 2 台以上あると動きません。</li>
+<li><strong>パッケージレイヤー：</strong>約 1.2 GB の導入済みパッケージをリリースから取得し、ISO に入れます。初回起動のダウンロードを減らすためのもので、使わない場合は <code>T3OS_LAYER=none</code> を指定します。</li>
+<li><strong>画面の色：</strong>ピンクは進行中、黄色は人の操作待ち、赤は失敗です。黄色と赤には <code>DISK-NOT-EMPTY</code> のようなコードが付きます。</li>
+</ul>
+</section>
+
+<section id="screens" aria-labelledby="screens-title">
+<h2 class="sec-head" id="screens-title">06 — エージェント専用の画面：セッションごとに X ディスプレイを分ける</h2>
+<p>シェルは画面なしで始まります。エージェントが <code>desktop</code> MCP サーバーを初めて使うと、デーモン <code>t3os-spaced</code> が 1440×900 の専用画面を作ります。セッションが終わると、画面とその中のアプリも終わります。</p>
+<figure class="graph-example">
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="screen-svg-title">
+<title id="screen-svg-title">画面の分離。セッション A は desktop MCP を通じて画面 1、ディスプレイ :101、VNC ポート 5911 を使う。セッション B は画面 2、ディスプレイ :102、VNC ポート 5912 を使う。どちらもデーモン t3os-spaced が作る。人は VNC で各画面と、共有のメイン画面 :99、ポート 5999 を見る。</title>
+<defs><marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
+<rect x="10" y="30" width="200" height="74" rx="8"/><text x="110" y="62" text-anchor="middle">セッション A</text><text x="110" y="86" text-anchor="middle" class="small">desktop MCP</text>
+<rect x="10" y="130" width="200" height="74" rx="8"/><text x="110" y="162" text-anchor="middle">セッション B</text><text x="110" y="186" text-anchor="middle" class="small">desktop MCP</text>
+<rect class="alt" x="275" y="70" width="170" height="94" rx="8"/><text x="360" y="112" text-anchor="middle" class="mono">t3os-spaced</text><text x="360" y="138" text-anchor="middle" class="small">画面を作り、終了時に消す</text>
+<rect class="fix" x="520" y="30" width="215" height="74" rx="8"/><text x="627" y="62" text-anchor="middle">画面 1（:101）</text><text x="627" y="86" text-anchor="middle" class="small">VNC 5911 · 専用 Chrome</text>
+<rect class="fix" x="520" y="130" width="215" height="74" rx="8"/><text x="627" y="162" text-anchor="middle">画面 2（:102）</text><text x="627" y="186" text-anchor="middle" class="small">VNC 5912 · 専用 Chrome</text>
+<rect x="520" y="230" width="215" height="74" rx="8"/><text x="627" y="262" text-anchor="middle">メイン画面（:99）</text><text x="627" y="286" text-anchor="middle" class="small">VNC 5999 · 常設</text>
+<rect x="815" y="130" width="135" height="74" rx="8"/><text x="882" y="162" text-anchor="middle">人</text><text x="882" y="186" text-anchor="middle" class="small">VNC ビューアー</text>
+<path d="M210,67 L271,100" marker-end="url(#arr-s)"/><path d="M210,167 L271,134" marker-end="url(#arr-s)"/>
+<path d="M445,100 L516,67" marker-end="url(#arr-s)"/><path d="M445,134 L516,167" marker-end="url(#arr-s)"/>
+<path class="back" d="M815,150 L739,75" marker-end="url(#arr-s)"/><path class="back" d="M815,167 L739,167" marker-end="url(#arr-s)"/><path class="back" d="M815,184 L739,262" marker-end="url(#arr-s)"/>
+</svg>
+<figcaption>画面 N のディスプレイは <code>:100+N</code>、VNC ポートは <code>5910+N</code>。破線は人による閲覧と操作。</figcaption>
+</figure>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>用途</th><th><code>desktop</code> MCP のツール</th></tr></thead>
+<tbody>
+<tr><td>画面を知る</td><td><code>screen_info</code>、<code>screenshot</code>、<code>windows</code></td></tr>
+<tr><td>操作する</td><td><code>click</code>、<code>move</code>、<code>drag</code>、<code>scroll</code>、<code>type_text</code>、<code>key</code></td></tr>
+<tr><td>開く・待つ</td><td><code>open_url</code>、<code>launch</code>、<code>wait</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Web ページの確認にはヘッドレスの Chrome を使う。</strong>エージェント向けの指示書は、専用画面の用途をログインや人が見たい場合などに絞っています。</li>
+<li><strong>メモリの上限がある。</strong>画面ごとに、ツールから起動したアプリの合計で 6 GB、スワップは 1 GB です。</li>
+<li><strong>専用画面のログインは残らない。</strong>画面ごとに新しい Chrome プロファイルを使うため、セッションが終わるとサインイン状態も消えます。常設のメイン画面（<code>:99</code>）は別で、そこでのサインインは残ります。</li>
+</ul>
+<div class="ve-callout"><strong>画面の分離は、混線を防ぐ仕組みで、権限の分離ではありません。</strong>どのエージェントも同じユーザーで動き、<code>sudo</code> も使えます。互いのファイルやログイン情報は読めます。</div>
+</section>
+
+<section id="contents" aria-labelledby="contents-title">
+<h2 class="sec-head" id="contents-title">07 — 入るものとディスク構成</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>分類</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>エージェント</td><td>Claude Code、Codex、OpenCode、T3 Code</td></tr>
+<tr><td>言語</td><td>Node（Vite+、pnpm、Bun、fnm）、Python（uv）、Go、Rust、C コンパイラー</td></tr>
+<tr><td>ツール</td><td>Git、GitHub CLI、ripgrep、fd、jq、tmux、ffmpeg、ImageMagick、SQLite、just、lazygit など</td></tr>
+<tr><td>ブラウザ</td><td>Google Chrome、Playwright 用の Chromium</td></tr>
+<tr><td>遠隔接続</td><td>OpenSSH、Tailscale、TigerVNC</td></tr>
+<tr><td>カーネル</td><td>次の Ubuntu（26.10）の Linux 7.3。Canonical の署名付き。Ubuntu 標準の 7.0 も残る</td></tr>
+</tbody></table></div>
+<p>snap は削除されます。Docker は入っておらず、必要ならエージェントが入れます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>マウント先</th><th>内容</th><th>大きさ</th></tr></thead>
+<tbody>
+<tr><td><code>/</code></td><td>Ubuntu と <code>/tmp</code></td><td>最大 100 GiB、ext4</td></tr>
+<tr><td>スワップ</td><td>メモリ不足時の退避先</td><td>32 GiB と RAM 容量の大きい方。ただしディスクの 8 分の 1 まで</td></tr>
+<tr><td><code>/var/lib/t3</code></td><td>T3 Code のデータ</td><td>残りの 4 分の 1（32〜128 GiB）、XFS</td></tr>
+<tr><td><code>/home</code></td><td>プロジェクト、worktree、キャッシュ</td><td>残り全部、XFS</td></tr>
+</tbody></table></div>
+<p><code>/home</code> の目安は、128 GB のディスクで約 44 GB、256 GB で 74 GB、500 GB で 248 GB です。T3 Code のデータを分けるのは、<code>/home</code> が埋まってもデータベースを止めないためです。スワップを取った残りが 64 GiB 未満なら分けません。</p>
+</section>
+
+<section id="daily" aria-labelledby="daily-title">
+<h2 class="sec-head" id="daily-title">08 — 日常の使い方：指示する・見る・調べる</h2>
+<p>以下は、PC の名前を <code>t3os</code> とし、手元の PC で実行する例です。</p>
+<div class="ve-code-block"><pre><code><span class="c"># 指示する。接続を切っても続けたい作業は tmux の中で始める</span>
+ssh t3os
+claude            <span class="c"># または codex</span>
+
+<span class="c"># エージェントが立てた開発サーバーを手元の localhost:3000 で開く</span>
+ssh -L 3000:localhost:3000 t3os
+
+<span class="c"># Tailscale なしで画面を見る。続けて vnc://localhost:5999 を開く</span>
+ssh -L 5999:localhost:5999 t3os</code></pre></div>
+<p>SSH で始めた Claude Code と Codex は、t3os の上でも操作の許可を求めます。T3 Code では、許可の扱いをスレッドごとに選びます。</p>
+<p>T3 Code では、<strong>New thread</strong> を開き、環境としてその PC を選びます。リポジトリは PC の <code>~/Code</code> に置きます。Tailscale があれば <code>vnc://t3os:5999</code> で画面を直接開けます。一覧から開いた画面は閲覧専用で、<kbd>F8</kbd> のメニューの <strong>Options → Input</strong> で <strong>View only</strong> を外すと操作できます。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>コマンド</th><th>働き</th></tr></thead>
+<tbody>
+<tr><td><code>t3os info</code></td><td>版、更新履歴、ハードウェア、新しいリリースの有無を示す</td></tr>
+<tr><td><code>t3os guide</code></td><td>既知の問題と対処を示す。オフラインでも使える</td></tr>
+<tr><td><code>t3os doctor</code></td><td>PC を検査する。設定は変えない</td></tr>
+<tr><td><code>t3os update</code></td><td>新しいリリースの変更点と、エージェント向けの適用手順を示す</td></tr>
+<tr><td><code>t3os feedback</code></td><td>t3os への報告を下書きする。送信は人の同意後</td></tr>
+</tbody></table></div>
+<p>手元からは <code>ssh t3os t3os info</code> の形で呼べます。<code>doctor</code> の結果は <code>FAIL</code> の行を確認します。<code>sandbox.harness</code> の <code>WARN</code> は、SSH で始めたエージェントが許可を求めることを示すもので、正常な PC でも出ます。</p>
+</section>
+
+<section id="updates" aria-labelledby="updates-title">
+<h2 class="sec-head" id="updates-title">09 — 更新：t3os 本体はエージェントが差分を読んで適用する</h2>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>対象</th><th>更新の方法</th></tr></thead>
+<tbody>
+<tr><td>Claude Code、Codex</td><td>1 時間ごとに自動</td></tr>
+<tr><td>Ubuntu のセキュリティ修正、Chrome、GitHub CLI、Tailscale</td><td>毎日自動</td></tr>
+<tr><td>カーネル</td><td>セキュリティ修正は自動で入り、次の再起動から有効。PC は更新のためには再起動しない</td></tr>
+<tr><td>T3 Code</td><td>画面の <strong>Update</strong>、または <code>ssh -t t3os t3 update</code></td></tr>
+<tr><td>その他の Ubuntu の修正</td><td><code>ssh -t t3os 'sudo apt update &amp;&amp; sudo apt full-upgrade'</code></td></tr>
+<tr><td>t3os 本体</td><td>PC 上のエージェントに <code>Update t3os. Run "t3os update" and follow it.</code> と頼む</td></tr>
+</tbody></table></div>
+<p>t3os 本体には更新スクリプトがありません。エージェントは <code>CHANGELOG.md</code> と Git の差分を読み、旧版・新版・PC 上のファイルの 3 つを比べます。利用者が変えた設定は残します。人の同意なしには始めません。</p>
+<p>変更前のファイルは <code>/var/lib/t3os/backup</code> に、経過は <code>/var/lib/t3os/history.jsonl</code> に残ります。ファイルはここから戻せますが、パッケージの更新は戻りません。ディスク構成の変更には再インストールが必要です。</p>
+<div class="ve-callout warn"><strong>更新に USB メモリを使わないでください。</strong>PC がもう一度消去されます。</div>
+</section>
+
+<section id="security" aria-labelledby="security-title">
+<h2 class="sec-head" id="security-title">10 — セキュリティ：PC の中は守らず、外との境界で守る</h2>
+<p>どのエージェントも、PC 上の全ファイルと、サインイン済みの全アカウントを使えます。Web ページやファイルに仕込まれた指示にエージェントが従えば、その指示も同じ力を持ちます。メール、銀行、パスワード管理ツールには、この PC でサインインしないでください。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>接続元</th><th>届く範囲</th></tr></thead>
+<tbody>
+<tr><td>インターネット</td><td>鍵認証の SSH と Tailscale のポートだけ。多くの家庭用ルーターはこれも遮断する</td></tr>
+<tr><td>同じ LAN</td><td>鍵認証の SSH、ペアリングコード付きの T3 Code、全アドレスで待ち受けるすべてのサーバー</td></tr>
+<tr><td>Tailscale の tailnet</td><td>LAN と同じ範囲に加え、エージェントの画面（VNC）</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>GitHub では全リポジトリに手が届く。</strong>標準の手順でサインインすると、PC は利用者が読み書きできる全リポジトリを読み書きできます。文書は、可能なら権限を絞った専用トークンを使うよう勧めています。</li>
+<li><strong>オフィスや寮の LAN では、開発サーバーが他人にも見える。</strong>ファイアウォールがプライベートアドレスを信頼するためです。</li>
+<li><strong>T3 Code の LAN 接続は平文の HTTP。</strong>他人のいる LAN では <code>ssh t3os t3 up --no-lan</code> で切り、Tailscale か T3 Connect を使います。このコマンドで開発サーバーは隠れません。</li>
+<li><strong>ディスクは暗号化されない。</strong>無人で再起動するためです。PC を盗まれると、ログイン情報を読まれます。</li>
+<li><strong>VNC は 8 文字のパスワード 1 つで全画面が開く。</strong>tailnet を他人と共有しているなら、Tailscale のポリシーで接続元を絞ります。</li>
+<li><strong>USB メモリと ISO は秘密情報を持つ。</strong>SSH ホスト鍵と、設定した場合は Wi-Fi パスワードや Tailscale の鍵が入ります。使い終えたら USB メモリを上書きし、ISO はアップロードしないでください。同じ秘密情報は、作成に使った PC の <code>~/.config/t3os/secrets</code> と <code>~/t3os/stick/.cache</code> にも残ります。次の PC を作らないなら削除します。</li>
+<li><strong>Tailscale の鍵は 1 回限りのものを使う。</strong>再利用できる鍵が入った USB メモリを失くすと、拾った人が tailnet に端末を追加できます。再利用する場合は、使い終えたら失効させます。</li>
+<li><strong>公開ポートは <code>/etc/t3os/firewall.nft</code> で開ける。</strong><code>public_tcp</code>（UDP は <code>public_udp</code>）にポート番号を追加し、<code>sudo systemctl reload t3os-firewall</code> を実行します。<code>ufw</code> は Docker のポートを守れないため、使わないよう書かれています。</li>
+<li><strong>初回起動は各社のインストーラーを Web から取得して実行する。</strong>t3os はその中身を検査しません。</li>
+</ul>
+<h3>t3os が外に送るもの</h3>
+<p>インストール完了時に、匿名の通知を 1 回 <code>ingest.t3.codes</code> へ送ります。止めるには、USB メモリを作るときに <code>T3OS_INSTALL_PING=0</code> か <code>DO_NOT_TRACK=1</code> を設定します。ほかに、1 日 1 回、エージェントのセッション開始時に GitHub で最新リリースを確認します。</p>
+<p><code>t3os feedback</code> の報告は、全文を見せて同意を得てから送る決まりです。ただし、これはエージェントへの指示で、技術的なロックではありません。</p>
+</section>
+
+<section id="cautions" aria-labelledby="cautions-title">
+<h2 class="sec-head" id="cautions-title">11 — 制限と既知の問題</h2>
+<ul>
+<li><strong>検証の範囲が狭い。</strong>全工程の自動試験は仮想マシンで通っています。README が挙げる実機は、ミニ PC 数台とサーバー 2 台が中心で、一部は 0.0.1 より前の版です。</li>
+<li><strong>壊れたら自力で直すか、入れ直す。</strong>スナップショットもバックアップもありません。成果は Git に push しておきます。</li>
+<li><strong>長く動かすサーバーの管理機能はない。</strong>指示書は、セッション後も動かす処理に <code>systemd-run --user</code> を使うよう案内しています。</li>
+<li><strong>ログインページのある Wi-Fi は使えない。</strong>通常のパスワード方式か、有線 LAN が必要です。</li>
+</ul>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>対象</th><th>症状</th><th>対処</th></tr></thead>
+<tbody>
+<tr><td>MediaTek MT7925（RZ717）</td><td>Wi-Fi の不具合で PC が再起動する</td><td>有線にして Wi-Fi を切る。Wi-Fi が要るなら Linux 7.0 を使う（このカードでは未検証）</td></tr>
+<tr><td>NVIDIA の GPU</td><td>標準の Linux 7.3 ではドライバーが組み込めない</td><td><code>nvidia-driver-620-open</code> を入れ、Linux 7.0 に切り替える（実カードでは未検証）</td></tr>
+<tr><td>一部の Broadcom Wi-Fi</td><td>ドライバーがない</td><td>有線にする。または <code>broadcom-sta-dkms</code> と Linux 7.0（実カードでは未検証）</td></tr>
+<tr><td>Tailscale</td><td>180 日で tailnet から外れる</td><td>管理画面で <strong>Disable key expiry</strong> を選ぶ</td></tr>
+<tr><td>停電</td><td>電源が戻っても起動しないことがある</td><td>ファームウェアで「restore on AC power loss」を有効にする</td></tr>
+<tr><td>古い Ubuntu のディスク</td><td>つなぐと起動しなくなる</td><td>電源を切って外す。中のデータは失われない</td></tr>
+</tbody></table></div>
+<p>アンインストール機能はありません。やめるときは、データを退避し、GitHub や Tailscale などからこの PC の鍵とログインを取り消したうえで、別の OS を上書きします。</p>
+<p>リポジトリへの貢献はバグ修正に限られ、新機能の PR は閉じる方針です。</p>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+<h2 class="sec-head" id="sources-title">出典</h2>
+<ul>
+<li><a href="https://github.com/pingdotgg/t3os">pingdotgg/t3os</a> の <code>README.md</code>、<code>CHANGELOG.md</code>、<code>UPDATING.md</code>、<code>CONTRIBUTING.md</code></li>
+<li>導入：<a href="https://github.com/pingdotgg/t3os/blob/main/setup/PLAYBOOK.md">setup/PLAYBOOK.md</a>、<a href="https://github.com/pingdotgg/t3os/blob/main/docs/setup-by-hand.md">docs/setup-by-hand.md</a>、<a href="https://github.com/pingdotgg/t3os/blob/main/stick/README.md">stick/README.md</a></li>
+<li>運用：<a href="https://github.com/pingdotgg/t3os/blob/main/docs/why.md">docs/why.md</a>、<a href="https://github.com/pingdotgg/t3os/blob/main/docs/daily-use.md">docs/daily-use.md</a>、<a href="https://github.com/pingdotgg/t3os/blob/main/docs/security.md">docs/security.md</a></li>
+<li>実装：<code>stick/root/</code> の <code>t3os-space</code>、<code>desktop_mcp.py</code>、<code>firewall.nft</code>、<code>AGENTS.md</code></li>
+<li>公式サイト <a href="https://t3os.dev">t3os.dev</a>、関連資料 <a href="t3code.html">T3 Code</a></li>
+</ul>
+<p class="source-note">確認日 2026-12-26、v0.0.6（コミット <a href="https://github.com/pingdotgg/t3os/commit/808d72338a3f6459b57f8f6be5b9ac6f38ce233f">808d723</a>）時点。文書とソースを読んでまとめたもので、t3os のインストールと動作確認はしていない。</p>
+</section>
+</main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
