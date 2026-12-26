@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sandstorm — 待機中のサンドボックスを段階的に眠らせ、1 台に数千を載せる gVisor / Firecracker フリート</title>
-  <meta name="description" content="deeplethe/sandstorm の解説。アイドルなサンドボックスを hot・frozen・snapshot・detached の 4 階層へ落とし、リクエストが来たら起こすことで 1 台に多数を収容する Rust 製ランタイム。master と node の分担、トラフィックでの起床、ノードの自己防衛、gVisor と Firecracker の境界、計測値、API と SDK、動かし方、注意点。">
+  <meta name="description" content="deeplethe/sandstorm の解説。アイドルなサンドボックスを hot・frozen・snapshot・detached の 4 階層へ落とし、リクエストが来たら起こすことで 1 台に多数を収容する Rust 製ランタイム。master と node の分担、トラフィックでの起床、ノードの自己防衛、gVisor と Firecracker の境界、計測値、API と SDK、動かし方、v0.6.0 後の dev の変更、注意点。">
   <!-- Unfurl: Open Graph -->
   <meta property="og:type" content="article">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:title" content="Sandstorm — 待機中のサンドボックスを段階的に眠らせ、1 台に数千を載せる gVisor / Firecracker フリート">
-  <meta property="og:description" content="deeplethe/sandstorm の解説。アイドルなサンドボックスを hot・frozen・snapshot・detached の 4 階層へ落とし、リクエストが来たら起こすことで 1 台に多数を収容する Rust 製ランタイム。master と node の分担、トラフィックでの起床、ノードの自己防衛、gVisor と Firecracker の境界、計測値、API と SDK、動かし方、注意点。">
+  <meta property="og:description" content="deeplethe/sandstorm の解説。アイドルなサンドボックスを hot・frozen・snapshot・detached の 4 階層へ落とし、リクエストが来たら起こすことで 1 台に多数を収容する Rust 製ランタイム。master と node の分担、トラフィックでの起床、ノードの自己防衛、gVisor と Firecracker の境界、計測値、API と SDK、動かし方、v0.6.0 後の dev の変更、注意点。">
   <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/sandstorm.html">
   <!-- Unfurl: Twitter Card -->
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Sandstorm — 待機中のサンドボックスを段階的に眠らせ、1 台に数千を載せる gVisor / Firecracker フリート">
-  <meta name="twitter:description" content="deeplethe/sandstorm の解説。アイドルなサンドボックスを hot・frozen・snapshot・detached の 4 階層へ落とし、リクエストが来たら起こすことで 1 台に多数を収容する Rust 製ランタイム。master と node の分担、トラフィックでの起床、ノードの自己防衛、gVisor と Firecracker の境界、計測値、API と SDK、動かし方、注意点。">
+  <meta name="twitter:description" content="deeplethe/sandstorm の解説。アイドルなサンドボックスを hot・frozen・snapshot・detached の 4 階層へ落とし、リクエストが来たら起こすことで 1 台に多数を収容する Rust 製ランタイム。master と node の分担、トラフィックでの起床、ノードの自己防衛、gVisor と Firecracker の境界、計測値、API と SDK、動かし方、v0.6.0 後の dev の変更、注意点。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gantari:wght@400;500;600;700&family=Kode+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -245,13 +245,14 @@
 <a href="#numbers">計測値</a>
 <a href="#api">API・SDK・MCP</a>
 <a href="#run">動かす</a>
+<a href="#since-release">v0.6.0 後の変更</a>
 <a href="#cautions">注意点</a>
 <a href="#sources">出典</a>
 </nav>
 <main class="main" id="main">
 <p><a href="../index.html">← 資料一覧</a></p>
 <h1>Sandstorm</h1>
-<p class="subtitle">deeplethe/sandstorm · v0.6.0（2026-11-02）以降の main · Linux（cgroup v2）· Rust · Apache-2.0</p>
+<p class="subtitle">deeplethe/sandstorm · v0.6.0（2026-11-02）以降の dev · Linux（cgroup v2）· Rust · Apache-2.0</p>
 
 <section id="overview" aria-labelledby="overview-title">
 <h2 class="sec-head" id="overview-title">01 — 使われていないサンドボックスを止めて、1 台に多く載せる</h2>
@@ -457,7 +458,7 @@
 <tr><td><code>POST /v1/sandboxes/:id/{touch,tier,retry}</code></td><td>起こす、階層を動かす、失敗を再試行する</td></tr>
 <tr><td><code>POST /v1/sandboxes/:id/{exec,eval,ping}</code></td><td>コマンドやコード片を実行する。API トークンに加えてサンドボックスのトークンが必要</td></tr>
 <tr><td><code>POST /v1/sandboxes/:id/branch</code></td><td>実行中のサンドボックスをチェックポイントしてタグにする。親は短く止まったあと動き続ける</td></tr>
-<tr><td><code>POST /v1/templates/from-image</code></td><td>コンテナイメージから各ノードがテンプレートを作る。ノードに Docker は不要。公開イメージのみ</td></tr>
+<tr><td><code>POST /v1/templates/from-image</code></td><td>コンテナイメージから各ノードがテンプレートを作る。ノードに Docker は不要。公開イメージのみ。<code>port</code> を省くとイメージが公開する最小の TCP ポート、TCP がなければ 8080（この TCP 限定は v0.6.0 より後）</td></tr>
 <tr><td><code>POST /v1/sandboxes/:id/egress</code>、<code>/v1/egress</code></td><td>外への通信の許可（既定は閉じている）</td></tr>
 <tr><td><code>/v1/nodes</code>、<code>/v1/node-tokens</code>、<code>/v1/node/revoke/:id</code></td><td>ノードの一覧・参加・失効</td></tr>
 <tr><td><code>GET /metrics</code></td><td>Prometheus 形式のメトリクス</td></tr>
@@ -470,8 +471,8 @@
 <h3>クライアント</h3>
 <div class="card-grid three">
 <div class="ve-card"><h3>Python SDK</h3><p><code>pip install sandstorm-sdk</code>。依存なしで、E2B 互換の書き方ができます。<code>SANDSTORM_URL</code>・<code>SANDSTORM_TOKEN</code>・<code>SANDSTORM_CA</code> で接続先を渡します。</p></div>
-<div class="ve-card"><h3>TypeScript SDK</h3><p><code>npm install @deeplethe/sandstorm</code>。Node 20 以上。証明書の検証を無効にする手段は意図的に用意されていません。</p></div>
-<div class="ve-card"><h3>MCP サーバー</h3><p><code>pip install sandstorm-mcp</code>（0.3.0）。<code>spawn_sandboxes</code>、<code>branch_sandbox</code>、<code>exec_command</code> など 13 個のツールを MCP クライアントに公開します。</p></div>
+<div class="ve-card"><h3>TypeScript SDK</h3><p><code>@deeplethe/sandstorm</code>。README は <code>npm install @deeplethe/sandstorm</code> と案内していますが、2026-12-26 時点で npm レジストリにこのパッケージはなく（404）、リポジトリの <code>sdk/typescript</code> からビルドして使います。Node 20 以上。証明書の検証を無効にする手段は意図的に用意されていません。</p></div>
+<div class="ve-card"><h3>MCP サーバー</h3><p><code>pip install sandstorm-mcp</code>（0.3.0）。<code>spawn_sandboxes</code>、<code>branch_sandbox</code>、<code>exec_command</code> など 13 個のツールを MCP クライアントに公開します（<code>dev</code> のソースは <code>get_snapshot</code> を加えた 14 個）。</p></div>
 </div>
 <div class="ve-code-block"><pre><code>from sandstorm import Sandbox
 
@@ -501,8 +502,32 @@ scripts/fleet.sh verify   # サンドボックスを 1 つ起動して動作を�
 <p>別のマシンのクライアントが master に接続する名前は、master の証明書に含まれている必要があります。<code>--tls-san</code> で追加します。すでに入っているノードや、NAT の内側から master に接続するノードは <code>docs/API.md</code> の Nodes の手順で参加させます。</p>
 </section>
 
+<section id="since-release" aria-labelledby="since-release-title">
+<h2 class="sec-head" id="since-release-title">10 — v0.6.0 後の dev の変更：使うにはソースから入れる</h2>
+<p>既定ブランチの <code>dev</code> には、v0.6.0 より後の変更が入っています（<code>main</code> は v0.6.0 の時点のままです）。中心は SDK の機能追加と、不具合の修正です。パッケージのバージョン番号は上がっておらず、PyPI の <code>sandstorm-sdk</code> 0.6.0 と <code>sandstorm-mcp</code> 0.3.0 は 2026-11-01（UTC）に公開されたものなので、次の追加は含みません。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>追加</th><th>Python SDK</th><th>TypeScript SDK</th></tr></thead>
+<tbody>
+<tr><td>サンドボックスの egress 指定（作成時・作成後）</td><td><code>egress=</code>、<code>set_egress</code></td><td><code>egress</code>、<code>setEgress</code></td></tr>
+<tr><td>master の既定 egress ポリシーの取得・変更</td><td><code>get_default_egress</code>、<code>set_default_egress</code></td><td><code>getDefaultEgress</code>、<code>setDefaultEgress</code></td></tr>
+<tr><td>一覧を master 側で絞り込み、ページ分割</td><td><code>list_sandboxes(tier=…, limit=…)</code></td><td><code>listSandboxes({ tier, limit })</code></td></tr>
+<tr><td>ノード一覧（配置先の選択用）</td><td><code>list_nodes()</code></td><td><code>listNodes()</code></td></tr>
+<tr><td>コンテナイメージからのテンプレート作成と進捗の取得</td><td><code>pull_template</code>、<code>list_template_pulls</code></td><td><code>pullTemplate</code>、<code>listTemplatePulls</code></td></tr>
+<tr><td>スナップショット 1 件の詳細（依存している数 <code>children</code>）</td><td><code>get_snapshot(tag)</code></td><td><code>getSnapshot(tag)</code>（v0.6.0 にあり）</td></tr>
+</tbody></table></div>
+<p>Python SDK には、配置先（<code>node_id</code>・<code>pool</code>・<code>backend</code>）、<code>port</code>、<code>volume</code> の指定と、<code>Sandbox.set_tier</code>・<code>Sandbox.touch</code>・<code>Controller.retry_sandbox</code> なども加わりました。</p>
+<h3>Firecracker のゲストエージェント</h3>
+<p>ゲスト内の <code>sandstorm-agent.py</code> には、次の修正と追加があります。gVisor の exec は <code>runsc exec</code> を使い、このエージェントを通りません。</p>
+<ul>
+<li>exec がタイムアウトしたとき、コマンドが起動した子孫プロセスも終了させる</li>
+<li>warm ランタイムの eval に既定 30 秒の期限を設け、超えたヘルパーは破棄して次の eval で起動し直す（エージェントの <code>eval</code> アクションの話で、master の <code>/eval</code> は exec として実行するため通りません）</li>
+<li>ストリーム実行で、PTY に制御端末を与え、サイズ指定と <code>resize</code>、非 PTY の <code>close_stdin</code> に対応（エージェントの <code>stream</code> アクションの話で、master の HTTP API と SDK にはこれを呼ぶ経路がありません）</li>
+</ul>
+<div class="ve-callout"><strong>反映にはテンプレートの作り直しが必要：</strong>エージェントは <code>sandstormd</code> に埋め込まれ、ノードがテンプレートの ext4 を作るときに書き込まれます。同じ名前のテンプレートのファイルがノードに残っていると再 pull でも作り直されないため、更新したバイナリを入れたあと、別の名前で作成してください。既存のサンドボックスとスナップショットのタグは保存時のメモリを引き継ぐため、サンドボックスの作り直しとタグの取り直しも必要です（ソースの読み取りにもとづく記述で、実機では未確認です）。</div>
+</section>
+
 <section id="cautions" aria-labelledby="cautions-title">
-<h2 class="sec-head" id="cautions-title">10 — 注意点</h2>
+<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
 <ul>
 <li><strong>アルファ版：</strong><code>docs/SECURITY.md</code> は自らをアルファと位置付けています。第三者のセキュリティ監査は未実施で、1.0 までは minor バージョンで互換性が壊れることがあります。</li>
 <li><strong>gVisor は VM と同等ではない：</strong>gVisor のサンドボックスはホストのカーネルを共有するため、Sentry からの脱出はホストと同じノードの他のサンドボックスに届きます。敵対的なコードを動かすなら、KVM のあるホストで Firecracker を選ぶよう SECURITY.md は勧めています。</li>
@@ -517,7 +542,7 @@ scripts/fleet.sh verify   # サンドボックスを 1 つ起動して動作を�
 </section>
 
 <section id="sources" aria-labelledby="sources-title">
-<h2 class="sec-head" id="sources-title">11 — 公式資料と確認したソース</h2>
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
 <ul>
 <li><a href="https://github.com/deeplethe/sandstorm">deeplethe/sandstorm</a> — README.md、CHANGELOG.md、LICENSE</li>
 <li><code>docs/adr/</code> — ADR 2（gVisor 既定）、3（4 階層）、4（master と node）、5（mTLS）、6（プール）、7（トラフィックでの起床）、8（ノードの自己防衛）、9（起床時の退避と 2 秒）、10（1 バイナリ）、11（Firecracker バックエンド）</li>
@@ -525,8 +550,9 @@ scripts/fleet.sh verify   # サンドボックスを 1 つ起動して動作を�
 <li><code>crates/sandstorm-core/src/main.rs</code>（階層のアイドル時間の既定値）、<code>master/demote.rs</code></li>
 <li><code>sdk/python/README.md</code>、<code>sdk/typescript/README.md</code>、<code>sdk/mcp/README.md</code>、<code>recipes/e2b-codeinterpreter/README.md</code>、<code>scripts/fleet.sh</code></li>
 <li><code>bench/fleet/results/2026-10-31/README.md</code> — 計測の方法と生データ</li>
+<li><a href="https://github.com/deeplethe/sandstorm/compare/6b34362...e07007f">6b34362…e07007f の差分</a>、<code>rootfs-init/sandstorm-agent.py</code>、<code>node/images.rs</code>、<code>node/backend.rs</code>、<code>node/firecracker.rs</code>、<code>.github/workflows/publish-npm.yml</code>、PyPI と npm のレジストリ</li>
 </ul>
-<p class="source-note">確認日: 2026-11-22 · ソース: <a href="https://github.com/deeplethe/sandstorm/tree/6b34362dbe45aae31c066ca7a950f4613e67217a">6b34362</a>（2026-11-21、タグ v0.6.0 以降）。原文は英語で、本ページの引用・要約は日本語訳です。デーモンは実行して確認しておらず、ソースと文書の記述にもとづきます。計測値はすべてリポジトリに記録された値です。</p>
+<p class="source-note">確認日: 2026-12-26 · ソース: <a href="https://github.com/deeplethe/sandstorm/tree/e07007faad9e5bd3fdae02473367fd4ccd73ee6a">e07007f</a>（2026-12-22、<code>dev</code>）。原文は英語で、本ページの引用・要約は日本語訳です。デーモンは実行して確認しておらず、ソースと文書の記述にもとづきます。計測値はすべてリポジトリに記録された値です。</p>
 </section>
 </main>
 </div>
