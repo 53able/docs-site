@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>agent-sprite-forge — 依頼文から 2D ゲーム素材と遊べるページを作るエージェントスキル 5 本</title>
+  <meta name="description" content="0x0funky/agent-sprite-forge の 5 つのスキル、導入方法、画像・動画の生成経路、立ち絵から動作一式を作る流れ、マップと遊べるページ、出力形式、費用と鍵の扱い、未検証の範囲を解説します。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="agent-sprite-forge — 依頼文から 2D ゲーム素材と遊べるページを作るエージェントスキル 5 本">
+  <meta property="og:description" content="0x0funky/agent-sprite-forge の 5 つのスキル、導入方法、画像・動画の生成経路、立ち絵から動作一式を作る流れ、マップと遊べるページ、出力形式、費用と鍵の扱い、未検証の範囲を解説します。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/agent-sprite-forge.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="agent-sprite-forge — 依頼文から 2D ゲーム素材と遊べるページを作るエージェントスキル 5 本">
+  <meta name="twitter:description" content="0x0funky/agent-sprite-forge の 5 つのスキル、導入方法、画像・動画の生成経路、立ち絵から動作一式を作る流れ、マップと遊べるページ、出力形式、費用と鍵の扱い、未検証の範囲を解説します。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Overpass+Mono:wght@400;500;600&family=Silkscreen:wght@700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.52 0.13 145);
+      --chart-2: oklch(0.55 0.11 70);
+      --chart-3: oklch(0.38 0.10 145);
+      --chart-4: oklch(0.828 0.189 84.429);
+      --chart-5: oklch(0.769 0.188 70.08);
+      --code-bg: var(--muted);
+      --code-text: #032f62;
+      --font-body: 'Schibsted Grotesk', system-ui, sans-serif;
+      --font-mono: 'Overpass Mono', 'SF Mono', Consolas, monospace;
+      --font-pixel: 'Silkscreen', 'Overpass Mono', monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.78 0.15 140);
+        --chart-2: oklch(0.80 0.12 80);
+        --chart-3: oklch(0.88 0.10 140);
+        --chart-4: oklch(0.627 0.265 303.9);
+        --chart-5: oklch(0.645 0.246 16.439);
+        --code-bg: #0f0f0f;
+        --code-text: #9ecbff;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--elevated { background: var(--accent); color: var(--accent-foreground); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); }
+    .ve-card--recessed { background: var(--muted); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04); }
+    .ve-card--hero {
+      background: color-mix(in oklch, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in oklch, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in oklch, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in oklch, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-section-label { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 600; line-height: 1; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; }
+    .ve-section-label .ve-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--chart-1); }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 24rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre-wrap; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; font-family: var(--font-mono); }
+    .ve-kpi-card__label { font-size: 0.625rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; font-size: 0.8125rem; line-height: 1.6; color: var(--muted-foreground); margin: 1rem 0; }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout code { font-family: var(--font-mono); font-size: 0.6875rem; background: color-mix(in oklch, var(--chart-1) 12%, transparent); color: var(--chart-1); padding: 1px 5px; border-radius: var(--radius-sm); }
+    .ve-callout--ice { border-left-color: var(--chart-2); }
+    .ve-callout--ice code { color: var(--chart-2); background: color-mix(in oklch, var(--chart-2) 12%, transparent); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.52 0.13 145 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.78 0.15 140 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 0.5rem; text-wrap: balance; line-height: 1.3; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; font-family: var(--font-mono); }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .sec-head:first-of-type { margin-top: 0; }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.75rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.4rem; line-height: 1.65; font-size: 0.9375rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    .ve-code-block { margin: 1rem 0; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    .ve-code-block pre code { display: block; background: transparent; padding: 0; border-radius: 0; color: var(--code-text); overflow-wrap: anywhere; tab-size: 2; }
+    .ve-table-wrap { overflow-x: auto; }
+    .ve-table-wrap table { min-width: 560px; }
+
+    .hero-name { font-family: var(--font-pixel); font-size: clamp(2.75rem, 8vw, 4.5rem); line-height: 1; color: var(--chart-1); margin-bottom: 1rem; letter-spacing: 0.01em; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1rem 0 1.25rem; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    @media (max-width: 640px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+
+    /* Pipeline diagram */
+    .pipeline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.8125rem; margin: 0.75rem 0 1rem; }
+    .pipeline .step { background: var(--muted); padding: 0.35rem 0.6rem; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.75rem; }
+    .pipeline .arrow { color: var(--text-dim); }
+
+    /* Architecture nodes */
+    .arch { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: 1rem 0; align-items: stretch; }
+    .arch .node { background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem; font-size: .8125rem; line-height: 1.5; }
+    .arch .node strong { display: block; font-family: var(--font-mono); font-size: .75rem; color: var(--chart-1); margin-bottom: .25rem; }
+    .arch .node.ice strong { color: var(--chart-2); }
+    .arch .link { font-family: var(--font-mono); font-size: .6875rem; color: var(--text-dim); grid-column: 1 / -1; }
+    @media (max-width: 640px) { .arch { grid-template-columns: 1fr 1fr; } }
+
+    /* Two-column comparison cards */
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+    .pair article { border-top: 3px solid var(--chart-1); }
+    .pair article.ice { border-top-color: var(--chart-2); }
+    .pair h3 { margin-top: .5rem; }
+    @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+
+    /* Step flow */
+    .flow-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1rem 0; }
+    .flow-grid article { border-top: 3px solid var(--chart-1); }
+    .flow-grid h3 { margin-top: .5rem; font-size: 1rem; }
+    .step-number { font-family: var(--font-mono); color: var(--chart-1); font-weight: 600; }
+    @media (max-width: 640px) { .flow-grid { grid-template-columns: 1fr; } }
+
+    /* Timeline of an act */
+    .timeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin: 1rem 0; }
+    .timeline .beat { background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-md); padding: .65rem .75rem; font-size: .8125rem; line-height: 1.5; }
+    .timeline .beat .t { font-family: var(--font-mono); font-size: .6875rem; color: var(--chart-2); display: block; margin-bottom: .2rem; }
+    .timeline .beat.hit { border-color: color-mix(in oklch, var(--border) 40%, var(--chart-1) 60%); }
+    .timeline .beat.hit .t { color: var(--chart-1); }
+    @media (max-width: 760px) { .timeline { grid-template-columns: 1fr 1fr; } }
+
+    .source-note { margin-top: 2rem; color: var(--text-dim); font-size: .8rem; line-height: 1.6; }
+    .badge { display: inline-block; font-family: var(--font-mono); font-size: .6875rem; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--muted); white-space: nowrap; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 0.05s); }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" id="toc" aria-label="目次">
+    <div class="toc-title">agent-sprite-forge</div>
+    <a href="#overview">概要</a><a href="#skills">5 つのスキル</a><a href="#install">導入</a><a href="#prompts">依頼の書き方</a><a href="#routes">生成経路</a><a href="#pipeline">キャラクター制作の流れ</a><a href="#tools">シート処理と共通規約</a><a href="#maps">マップと遊べるページ</a><a href="#outputs">出力形式</a><a href="#cost">費用と鍵の扱い</a><a href="#limits">未検証の範囲</a><a href="#links">参考資料</a>
+  </nav>
+  <main class="main">
+    <a href="../index.html">資料一覧へ</a>
+    <header style="margin-top:2rem">
+      <div class="hero-name">Sprite Forge</div>
+      <h1>agent-sprite-forge — 依頼文から 2D ゲーム素材と遊べるページを作るエージェントスキル 5 本</h1>
+      <p class="subtitle">0x0funky/agent-sprite-forge v1.1.3（76e432e、2026-12-28）/ MIT</p>
+    </header>
+
+    <section aria-labelledby="overview">
+      <h2 id="overview" class="sec-head">1 — 概要</h2>
+      <div class="ve-card ve-card--hero">
+        <span class="ve-section-label"><span class="ve-dot"></span> Agent skills / 2D game art</span>
+        <p>Agent Sprite Forge は、コーディングエージェントに 2D ゲーム素材を作らせるためのスキル集です。キャラクター、動き、小物、アイコン、エフェクト、マップ、ブラウザで遊べる 1 枚の HTML を対象にします。対応するエージェントは Claude Code、Codex、Grok、Antigravity です。</p>
+        <p>分担は次のとおりです。<strong>絵と動画は画像・動画モデルが作り</strong>、<strong>背景の抜き、切り出し、位置合わせ、タイミング、書き出しは Python ツールが処理し</strong>、<strong>見た目の合否はエージェントと利用者が目で判断します</strong>。</p>
+        <p>Claude Code には画像生成機能がありません。画像を生成するには、同じ PC で Codex・Grok・Antigravity のいずれかの CLI にサインインするか、API キーを設定します。動画には Grok CLI か、xAI・BytePlus・fal.ai のキーが必要です。どれも無い場合にできるのは、コード描画と手持ち素材の処理です。</p>
+      </div>
+      <div class="kpi-row">
+        <div class="ve-kpi-card"><div class="ve-kpi-card__value">5</div><div class="ve-kpi-card__label">スキル</div></div>
+        <div class="ve-kpi-card"><div class="ve-kpi-card__value">4</div><div class="ve-kpi-card__label">対応エージェント</div></div>
+        <div class="ve-kpi-card"><div class="ve-kpi-card__value">5</div><div class="ve-kpi-card__label">API プロバイダー</div></div>
+        <div class="ve-kpi-card"><div class="ve-kpi-card__value">3.10+</div><div class="ve-kpi-card__label">Python</div></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="skills">
+      <h2 id="skills" class="sec-head">2 — 5 つのスキル</h2>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>スキル</th><th>担当</th><th>主な出力</th></tr></thead>
+        <tbody>
+          <tr><td><code>generate2dsprite</code></td><td>基準となる立ち絵（master still）、キャラクター、クリーチャー、小物、アイコン、エフェクトのシート、回転する物体、8 方向の小型キャラクター</td><td><code>master.json</code>、位置合わせ済みフレーム、パレット、QA、Aseprite / Godot 書き出し</td></tr>
+          <tr><td><code>video2dsprite</code></td><td>承認した立ち絵 1 枚から、動作ごとに image-to-video の動画を 1 本作り、フレームにする。手持ちの動画の処理も可</td><td><code>animation.json</code> 3.0、PNG アトラス、透過 WebM、packed MP4</td></tr>
+          <tr><td><code>generate2dmap</code></td><td>見下ろし型と横スクロールのマップ、タイル、小物、多重スクロール背景、HD-2D の戦闘</td><td><code>map_bundle.v2</code>、当たり判定と到達性の検査、Tiled / Godot / LDtk 書き出し、HTML</td></tr>
+          <tr><td><code>generate2dmedia</code></td><td>画像・動画を生成する経路の選択、API プロバイダー、ローカル CLI、機能確認、費用記録</td><td>生成物、記録台帳の行、経路の証跡</td></tr>
+          <tr><td><code>codeart2d</code></td><td>コードで絵を描く（PixelSpec、SVG、リグ、FX、オートタイル）。明示的に依頼したときか、生成経路が無いときだけ使う</td><td>フレーム、タイルセット、<code>codeart-meta.json</code></td></tr>
+        </tbody>
+      </table></div>
+      <div class="arch">
+        <div class="node"><strong>依頼を受ける</strong>generate2dsprite<br>video2dsprite<br>generate2dmap</div>
+        <div class="node"><strong>経路を選ぶ</strong>generate2dmedia の <code>route_media.py</code></div>
+        <div class="node ice"><strong>生成する</strong>API、または Codex / Antigravity / Grok の CLI</div>
+        <div class="node"><strong>処理して検査</strong>依頼元スキルの Python ツール</div>
+      </div>
+      <div class="ve-callout">5 つのスキルフォルダーは相対パスで互いのスクリプトを呼び出します。<strong>一部だけをコピーせず、まとめて配置してください。</strong></div>
+    </section>
+
+    <section aria-labelledby="install">
+      <h2 id="install" class="sec-head">3 — 導入</h2>
+      <h3>Claude Code（プラグイン）</h3>
+      <div class="ve-code-block"><pre><code>claude plugin marketplace add 0x0funky/agent-sprite-forge --sparse .claude-plugin skills
+claude plugin install agent-sprite-forge@agent-sprite-forge
+python -m pip install "numpy&gt;=1.26" "Pillow&gt;=10.1" "scipy&gt;=1.11"</code></pre></div>
+      <p><code>--sparse</code> を付けると、紹介用の画像や動画を除き、マニフェストとスキルだけを取得します。</p>
+      <h3>Codex / Grok / Antigravity</h3>
+      <div class="ve-code-block"><pre><code>git clone https://github.com/0x0funky/agent-sprite-forge.git
+cd agent-sprite-forge
+python -m pip install -r requirements.txt
+python tools/install_skills.py --apply --host codex    # Grok: --host grok   Antigravity: --host agents
+python tools/install_skills.py --check --host codex    # 導入後の差分確認</code></pre></div>
+      <ul>
+        <li>Grok の導入先は <code>~/.grok/skills</code>、Antigravity CLI（1.5.16 以降）は <code>~/.agents/skills</code> です。別の場所は <code>--dest</code> で指定します。</li>
+        <li><code>--apply</code> は既存の導入先をバックアップし、sha256 の一覧を書き出します。</li>
+        <li>ドット始まりでないファイルは、キャッシュ類を除き、Git 管理外のものもコピーされます。クリーンな clone から導入してください。</li>
+        <li>導入後は、エージェントのセッションを開き直します。</li>
+      </ul>
+      <h3>必要なもの</h3>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>用途</th><th>必要なもの</th></tr></thead>
+        <tbody>
+          <tr><td>全スキル</td><td>Python 3.10 以上、numpy、Pillow、scipy</td></tr>
+          <tr><td>画像の生成</td><td>API キー（OpenAI、Gemini、xAI、BytePlus、fal.ai のいずれか）、またはサインイン済みの Codex / Antigravity / Grok CLI</td></tr>
+          <tr><td>動画の生成</td><td>xAI、BytePlus、fal.ai のいずれかの API キー、または Grok CLI</td></tr>
+          <tr><td>動画、スプライトセット、パッケージ化</td><td>ffmpeg 5.1 以上（libvpx-vp9、libx264）</td></tr>
+          <tr><td>HD-2D 戦闘、奥行きのある横スクロール</td><td>Blender 4.2 以上。確認と録画に Chrome / Edge / Chromium</td></tr>
+          <tr><td>codeart2d の SVG</td><td>resvg-py、resvg-js CLI、Chrome / Edge のいずれか</td></tr>
+          <tr><td>hibit エフェクトの経路 A（任意）</td><td>Node 18 以上と <a href="pixelfx.html">pixelfx</a> の clone</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="prompts">
+      <h2 id="prompts" class="sec-head">4 — 依頼の書き方</h2>
+      <p>角括弧の部分を自分の題材に置き換えます。不足している情報はエージェントが質問します。</p>
+      <h3>立ち絵を承認してから、動作一式を作る</h3>
+      <div class="ve-code-block"><pre><code>Use $generate2dsprite to make a master still of [who] for a 2D [kind of game], side view, facing
+right. Show me three takes. Then use $video2dsprite to turn the one I approve into idle, run,
+attack and hurt, and export it for Godot.</code></pre></div>
+      <h3>動画を使わず、キーになる絵から攻撃を作る</h3>
+      <div class="ve-code-block"><pre><code>Use $generate2dsprite on my finished sprite hero.png and let the image model design an attack
+from key drawings, no video clip: [what happens, from the wind-up to the way back to standing,
+and what each hand does]. Show me the six key drawings before you go on.</code></pre></div>
+      <h3>歩き回れるマップを作る</h3>
+      <div class="ve-code-block"><pre><code>Use $generate2dmap to make a living map from above that I can walk through in the browser: [a
+place], [when], made of [two or three materials]. Only there one finds [three things].</code></pre></div>
+      <p>その他の文例は <a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/prompts.md">docs/prompts.md</a> にあります。</p>
+    </section>
+
+    <section aria-labelledby="routes">
+      <h2 id="routes" class="sec-head">5 — 生成経路</h2>
+      <p>生成は <code>route_media.py</code> が、既定では次の順で経路を選びます。順序は <code>providers.order</code> や <code>--route</code> で変えられます。キーが無い Codex と Grok は、自身の生成ツールを直接使います。実行した経路は結果に記録されます。</p>
+      <div class="flow-grid">
+        <article class="ve-card"><span class="step-number">1. API</span><h3>設定済みのキー</h3><p>キーがあること自体を同意とみなし、呼び出しごとの確認はありません。</p></article>
+        <article class="ve-card"><span class="step-number">2. ローカル CLI</span><h3>Codex → Antigravity → Grok</h3><p>サインイン済みのサブスクリプション枠を使います。動画は Grok のみです。</p></article>
+        <article class="ve-card"><span class="step-number">3. コード描画</span><h3>codeart2d</h3><p>経路が無いとき（終了コード 3）か、依頼したときだけ。コード描画であることを必ず明示します。例外として、hibit のエフェクトは導入済みの pixelfx（コード描画）を使います。</p></article>
+      </div>
+      <div class="ve-callout">認証・残高・レート制限で失敗した場合は次の経路に移ります。<strong>モデレーションによる拒否や、課金された可能性がある結果は、別の経路で再試行しません。</strong></div>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>プロバイダー</th><th>環境変数</th><th>画像</th><th>動画</th></tr></thead>
+        <tbody>
+          <tr><td>OpenAI</td><td><code>OPENAI_API_KEY</code></td><td>生成・編集</td><td>なし</td></tr>
+          <tr><td>Google Gemini</td><td><code>GEMINI_API_KEY</code> / <code>GOOGLE_API_KEY</code></td><td>生成・編集</td><td>なし</td></tr>
+          <tr><td>xAI</td><td><code>XAI_API_KEY</code></td><td>生成・編集</td><td>対応</td></tr>
+          <tr><td>BytePlus ModelArk</td><td><code>ARK_API_KEY</code></td><td>Seedream</td><td>Seedance</td></tr>
+          <tr><td>fal.ai</td><td><code>FAL_KEY</code></td><td>参照画像の編集</td><td>Kling、Veo ほか</td></tr>
+        </tbody>
+      </table></div>
+      <h3>契約しているサービスごとの分担</h3>
+      <p>次は上流が同じ素材と依頼（飛び蹴りと走り）で試した記録です。各構成 1 回ずつの結果で、順位を示すものではありません。</p>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>構成</th><th>役割</th><th>使用量</th><th>所要時間</th></tr></thead>
+        <tbody>
+          <tr><td>Codex</td><td>指示と作画</td><td>画像 6 枚</td><td>13 分</td></tr>
+          <tr><td>Grok</td><td>指示と動画</td><td>動画 3 本</td><td>22 分</td></tr>
+          <tr><td>Claude Code + Codex</td><td>Claude が指示、Codex が作画</td><td>画像 12 枚</td><td>101 分</td></tr>
+          <tr><td>Claude Code + Codex + Grok（上流の推奨）</td><td>Grok の動画で動きを決め、Codex が描き、Claude が確認</td><td>画像 13 枚と動画 2 本</td><td>65 分</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="pipeline">
+      <h2 id="pipeline" class="sec-head">6 — キャラクター制作の流れ</h2>
+      <div class="pipeline">
+        <span class="step">立ち絵を 3 案</span><span class="arrow">→</span><span class="step">1 案を承認</span><span class="arrow">→</span><span class="step">動作ごとに動画 1 本</span><span class="arrow">→</span><span class="step">背景の抜き</span><span class="arrow">→</span><span class="step">自動ゲート</span><span class="arrow">→</span><span class="step">位置合わせ</span><span class="arrow">→</span><span class="step">ループ化・再タイミング</span><span class="arrow">→</span><span class="step">仕上げ</span><span class="arrow">→</span><span class="step">書き出し・検証</span><span class="arrow">→</span><span class="step">目視レビュー</span>
+      </div>
+      <h3>立ち絵（master still）</h3>
+      <p>承認時に背景色（既定はマゼンタ <code>#FF00FF</code>。紫やピンクの服には緑か青）を抜き、1024x1024 の規定の枠に配置して <code>master.json</code> を残します。惜しい案は作り直さず、<code>master_still.py edit</code> で 1 点だけ直します。</p>
+      <h3>動作一式（sprite_set.py）</h3>
+      <div class="ve-code-block"><pre><code>python "&lt;skill-dir&gt;/scripts/sprite_set.py" plan --master art/aria-master/master.json --output-dir art/aria-set
+python "&lt;skill-dir&gt;/scripts/sprite_set.py" run --plan art/aria-set/set_plan.json
+python "&lt;skill-dir&gt;/scripts/sprite_set.py" review --plan art/aria-set/set_plan.json
+python "&lt;skill-dir&gt;/scripts/sprite_set.py" accept --plan art/aria-set/set_plan.json --action run --take 2
+python "&lt;skill-dir&gt;/scripts/sprite_set.py" report --plan art/aria-set/set_plan.json</code></pre></div>
+      <p><code>&lt;skill-dir&gt;</code> は導入した video2dsprite スキルのフォルダーです。プロジェクトのルートで実行します。</p>
+      <ul>
+        <li>既定の動作は idle、walk、run、attack、jump、hurt です。</li>
+        <li>ゲートは面積（0.72〜1.32）、足元、同一性、ズーム、振り向き、端の接触、背景、余分な物体、動き、終了ポーズ、色にじみ、タイミングを測ります。</li>
+        <li>撮り直しには修正文を加えます。1 ラウンドは初回を含め最大 3 テイクです（<code>--max-takes</code> で変更。<code>retake</code> は新しいラウンドになります）。</li>
+        <li>全テイクが失敗した場合は、使える区間があれば、失敗が最も少ないテイクのその区間を残します。<strong>残った動画が合格とは限りません。</strong>区間が無ければ、その動作は失敗になります。</li>
+        <li><code>run</code> は中断した位置から再開し、保存済みの動画は再生成しません。<strong>タイムアウトや中断のあとは新しいテイクを送るため、二重に課金されることがあります。</strong>再実行の前にテイクの <code>media/job.json</code> を確認し、<code>generate_media.py resume --job</code> で回収してください。</li>
+        <li>単発の動作はゲーム向けの長さに詰めます（attack 0.7 秒、jump 0.9 秒、hurt 0.5 秒）。</li>
+        <li>仕上げは HD が既定です。ピクセルと hibit は指定したときに使います。</li>
+      </ul>
+      <div class="ve-callout ve-callout--ice">数値の検査では、武器の形が変わった、顔が隠れた、といった崩れを検出できません。<strong>承認の前にコンタクトシートを目で確認してください。</strong>手と顔は特に拡大して見る必要があります。</div>
+      <h3>動画モデルを使わない動き</h3>
+      <p>完成済みで横向きの、高さ約 50〜130 ドットのピクセルキャラクターは <code>painted_motion.py</code> で、画像モデルにキーの絵と中間の絵を描かせて動かせます。動画モデルが無い場合、手や武器の形を保ちたい場合、四足の場合に向きます。作画が Grok だけの構成では、この方法ではなく動画を使います。</p>
+    </section>
+
+    <section aria-labelledby="tools">
+      <h2 id="tools" class="sec-head">7 — シート処理と共通規約</h2>
+      <p>1 枚のシート画像を切り出す方式は、エフェクト、アイコン、小物と、手持ちのフレームが対象です。キャラクターの動作には使いません。</p>
+      <div class="pipeline">
+        <span class="step">sheet_qc.py spill</span><span class="arrow">→</span><span class="step">generate2dsprite.py process</span><span class="arrow">→</span><span class="step">sheet_qc.py frames</span><span class="arrow">→</span><span class="step">scale_frames.py</span><span class="arrow">→</span><span class="step">build_animation_clips.py</span><span class="arrow">→</span><span class="step">export_engine.py</span>
+      </div>
+      <p>全ツールに <code>--help</code> があります。出力は常に新しいフォルダーに書き、既存のフォルダーは上書きしません。結果は JSON 1 行で返します（<code>forge_doctor.py</code> は <code>--json</code> を指定した場合）。</p>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>終了コード</th><th>意味</th></tr></thead>
+        <tbody>
+          <tr><td><code>0</code></td><td>成功</td></tr>
+          <tr><td><code>1</code></td><td>失敗。使える出力は公開しない</td></tr>
+          <tr><td><code>2</code></td><td>使い方の誤り</td></tr>
+          <tr><td><code>3</code></td><td>生成経路が無い</td></tr>
+          <tr><td><code>4</code></td><td>出力は書いたが QA が fail。調査用</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="maps">
+      <h2 id="maps" class="sec-head">8 — マップと遊べるページ</h2>
+      <p><code>generate2dmap</code> は、絵とは別に当たり判定、出口、出現位置をデータとして書きます。データとして作るマップ（map_bundle）は <code>map_bundle.py validate</code> と <code>map_nav.py check</code> を通し、プレビューで全経路を確認します。<code>top_down.py</code> と <code>side_view.py</code> のページは、各自の <code>play</code> で確認します。<code>map_nav.py</code> の検査対象は見下ろし型の移動で、保証するのはデータ上の到達性です。<strong>当たり判定が絵と一致することは保証しません</strong>。<code>nav-debug.png</code> を確認してください。</p>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>作るもの</th><th>中心ツール</th><th>Blender</th></tr></thead>
+        <tbody>
+          <tr><td>風、水、ランプがある見下ろしマップ</td><td><code>top_down.py</code></td><td>不要</td></tr>
+          <tr><td>奥行きと光がある横スクロール</td><td><code>side_view.py</code></td><td>必要</td></tr>
+          <tr><td>HD-2D のボス戦（画像、動画、プレイ）</td><td><code>hd2d_stage.py</code>、<code>hd2d_page.py</code></td><td>必要</td></tr>
+          <tr><td>Tiled / Godot 4 / LDtk 向けマップ</td><td><code>export_tiled.py</code> ほか</td><td>不要</td></tr>
+        </tbody>
+      </table></div>
+      <p>遊べるページは 1 枚の HTML です。ゲームエンジンのプロジェクトではありません。光、風、水の表現はエンジンに書き出せません。</p>
+      <p>絵柄は固定されていません。指定しなかった場所、素材、光、描き方はエージェントが抽選し、最初の作画の前に 3〜4 案の画風を提示する手順になっています。画風が決まっているプロジェクトは、その画風を保ちます。</p>
+    </section>
+
+    <section aria-labelledby="outputs">
+      <h2 id="outputs" class="sec-head">9 — 出力形式</h2>
+      <div class="ve-table-wrap"><table>
+        <thead><tr><th>利用先</th><th>内容</th><th>上流の確認状況</th></tr></thead>
+        <tbody>
+          <tr><td>Web、任意のエンジン</td><td><code>animation.json</code> 3.0、PNG アトラス、透過 VP9 WebM、packed H.264 MP4、JS ランタイム</td><td>ffmpeg でのデコードを検証。iPhone 実機は未確認</td></tr>
+          <tr><td>Godot 4</td><td>SpriteFrames、AnimatedSprite2D / 3D</td><td>スプライトの一部を 4.5.1 のウィンドウ無し実行で読み込み確認。画面上の確認は無し</td></tr>
+          <tr><td>Aseprite、Phaser、PixiJS</td><td>Aseprite JSON アトラス</td><td>解析レベルのみ</td></tr>
+          <tr><td>Tiled 1.10</td><td>マップ</td><td>ファイルから再描画して一致を確認。GUI では未確認</td></tr>
+          <tr><td>LDtk 1.5.3</td><td>マップ</td><td>解析レベルのみ</td></tr>
+        </tbody>
+      </table></div>
+      <div class="ve-callout">packed MP4 は左に色、右に透明度を並べた動画で、<strong>そのまま透過 MP4 として再生できるものではありません。</strong>付属の WebGL コンポジターが必要です。</div>
+    </section>
+
+    <section aria-labelledby="cost">
+      <h2 id="cost" class="sec-head">10 — 費用と鍵の扱い</h2>
+      <div class="ve-callout"><strong>支出の上限は既定で設定されていません。</strong>環境変数に <code>OPENAI_API_KEY</code> などが別の用途で設定されていると、API 経路が最優先になり、確認なしで課金されます。導入後、最初の生成の前に経路を確認してください。</div>
+      <div class="ve-code-block"><pre><code>python "&lt;generate2dmedia&gt;/scripts/forge_doctor.py"                        # キーの有無と経路順（鍵の値は表示しない）
+python "&lt;generate2dmedia&gt;/scripts/route_media.py" resolve --kind image                  # 参照画像なしで最初に試す経路
+python "&lt;generate2dmedia&gt;/scripts/route_media.py" resolve --kind image --references 1   # 参照画像ありの場合
+python "&lt;generate2dmedia&gt;/scripts/route_media.py" resolve --kind video                  # 動画の場合
+python "&lt;generate2dmedia&gt;/scripts/media_ledger.py" summary               # 支出の集計</code></pre></div>
+      <p><code>&lt;generate2dmedia&gt;</code> は導入した generate2dmedia スキルのフォルダーです。プロジェクトのルートで実行します。集計の対象は、そのプロジェクトの台帳だけです。</p>
+      <ul>
+        <li><code>--budget-usd</code> と <code>--max-calls</code> は <code>route_media.py</code> を直接呼ぶ場合のフラグです。<strong><code>sprite_set.py run</code> にはありません。</strong>動作一式の有料呼び出しは <code>FORGE_MAX_PAID_REQUESTS</code> で制限します。ローカル経路は <code>FORGE_SESSION_IMAGES</code> / <code>FORGE_SESSION_VIDEOS</code> です。上限はプロジェクト単位の累計に対して判定します。</li>
+        <li>呼び出しは <code>.forge/ledger.jsonl</code> に記録されます。価格表に無いリクエストは金額不明になります。価格表は請求額と照合されていません。</li>
+        <li>鍵は環境変数、または <code>~/.config/agent-sprite-forge/config.json</code>（Windows は <code>%APPDATA%</code> 配下）から読みます。プロジェクト内には置きません。macOS / Linux では <code>chmod 600</code> にします。</li>
+        <li>ライセンス（MIT）の対象はコードと文書です。<strong>生成した画像と動画には、生成元サービスの規約が適用されます。</strong>権利の無いキャラクターや人物をなぞったり、指定したりしないでください。</li>
+        <li>pixelfx で作ったエフェクトは、出力される <code>CREDITS.txt</code> を保持し、ゲーム内でクレジットを表示します。</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="limits">
+      <h2 id="limits" class="sec-head">11 — 未検証の範囲</h2>
+      <p>上流の <a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/known-limitations.md">known-limitations.md</a> から、採用判断に影響するものを抜き出します。</p>
+      <ul>
+        <li><strong>OS:</strong> 開発と計測は Windows 11 です。テストはローカル実行のみで、macOS と Linux では実行されていません。</li>
+        <li><strong>品質:</strong> 解剖学的な正しさ、同一性、動きの質、魅力を承認する自動検査はありません。</li>
+        <li><strong>キーイング:</strong> 主な閾値は 1 本の動画で調整されています。マゼンタ背景に近い薄紫は、保護指定をしないと抜けます。</li>
+        <li><strong>エンジン:</strong> 多くの書き出しはエディターで確認されていません。Unity 向けも解析レベルです。</li>
+        <li><strong>遊べるページ:</strong> 1 台の Windows PC で確認されています。実機のスマートフォンと Safari は未確認です。</li>
+        <li><strong>自動テスト:</strong> 実際の API 呼び出しと CLI 実行は含まれません。</li>
+        <li><strong>コーディングエージェントのサンドボックス:</strong> 管理者権限なしで構成した Windows の Codex サンドボックスでは、ブラウザを使う <code>play</code> と <code>film</code> が停止します。</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="links">
+      <h2 id="links" class="sec-head">12 — 参考資料</h2>
+      <ul>
+        <li><a href="https://github.com/0x0funky/agent-sprite-forge">0x0funky/agent-sprite-forge</a></li>
+        <li><a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/tools.md">導入、スキル、ツール、要件</a></li>
+        <li><a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/routes-and-keys.md">生成経路と API キー</a></li>
+        <li><a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/sprite-sets.md">立ち絵から動作一式を作る手順</a></li>
+        <li><a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/which-ai.md">AI 構成ごとの比較</a></li>
+        <li><a href="https://github.com/0x0funky/agent-sprite-forge/blob/main/docs/showcase.md">作例</a></li>
+        <li><a href="pixelfx.html">関連: pixelfx の解説</a></li>
+      </ul>
+      <p class="source-note">内容は v1.1.3（コミット 76e432e、2026-12-28）のソースと文書に基づきます。ツールは実行していません。料金、モデル名、各 CLI の対応状況は変わるため、利用前に上流を確認してください。</p>
+    </section>
+  </main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
