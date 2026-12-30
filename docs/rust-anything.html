@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>rust-anything — 元のコードの振る舞いを記録し、Rust への移植を 1 単位ずつ照合する CLI</title>
-  <meta name="description" content="erkamyaman/rust-anything の解説。TypeScript/JavaScript、Python、C、Go、Ruby、Java のアプリを 1 単位ずつ Rust に移す CLI と MCP サーバー。元のコードの振る舞いを記録して移植と照合するループ、アプリ全体の移植、ホットパスのバッチ化、実コードでの結果、検出できないこと、導入と注意点。">
+  <meta name="description" content="erkamyaman/rust-anything 6.4.1 の解説。12 言語のアプリを 1 単位ずつ Rust に移す CLI と MCP サーバー。記録と照合のループ、gate の検査、アプリ全体の移植、ホットパスのバッチ化、実コードでの結果、検出できないこと、導入と注意点。">
   <!-- Unfurl: Open Graph -->
   <meta property="og:type" content="article">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:title" content="rust-anything — 元のコードの振る舞いを記録し、Rust への移植を 1 単位ずつ照合する CLI">
-  <meta property="og:description" content="erkamyaman/rust-anything の解説。TypeScript/JavaScript、Python、C、Go、Ruby、Java のアプリを 1 単位ずつ Rust に移す CLI と MCP サーバー。元のコードの振る舞いを記録して移植と照合するループ、アプリ全体の移植、ホットパスのバッチ化、実コードでの結果、検出できないこと、導入と注意点。">
+  <meta property="og:description" content="erkamyaman/rust-anything 6.4.1 の解説。12 言語のアプリを 1 単位ずつ Rust に移す CLI と MCP サーバー。記録と照合のループ、gate の検査、アプリ全体の移植、ホットパスのバッチ化、実コードでの結果、検出できないこと、導入と注意点。">
   <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/rust-anything.html">
   <!-- Unfurl: Twitter Card -->
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="rust-anything — 元のコードの振る舞いを記録し、Rust への移植を 1 単位ずつ照合する CLI">
-  <meta name="twitter:description" content="erkamyaman/rust-anything の解説。TypeScript/JavaScript、Python、C、Go、Ruby、Java のアプリを 1 単位ずつ Rust に移す CLI と MCP サーバー。元のコードの振る舞いを記録して移植と照合するループ、アプリ全体の移植、ホットパスのバッチ化、実コードでの結果、検出できないこと、導入と注意点。">
+  <meta name="twitter:description" content="erkamyaman/rust-anything 6.4.1 の解説。12 言語のアプリを 1 単位ずつ Rust に移す CLI と MCP サーバー。記録と照合のループ、gate の検査、アプリ全体の移植、ホットパスのバッチ化、実コードでの結果、検出できないこと、導入と注意点。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kumbh+Sans:wght@400;500;600;700&family=Cousine:wght@400;700&display=swap" rel="stylesheet">
@@ -239,6 +239,7 @@
 <a href="#overview">概要</a>
 <a href="#loop">移植のループ</a>
 <a href="#languages">言語とブリッジ</a>
+<a href="#gate">gate の検査</a>
 <a href="#whole-app">アプリ全体の移植</a>
 <a href="#batch">ホットパスとバッチ</a>
 <a href="#cases">実コードでの結果</a>
@@ -251,35 +252,35 @@
 <main class="main" id="main">
 <p><a href="../index.html">← 資料一覧</a></p>
 <h1>rust-anything</h1>
-<p class="subtitle">erkamyaman/rust-anything · crates.io / npm 1.5.1（main には未リリースの変更あり） · Rust 製 CLI と MCP サーバー · 対象 TypeScript/JavaScript、Python、C、Go、Ruby、Java（PHP と C# はプレビュー） · MIT</p>
+<p class="subtitle">erkamyaman/rust-anything · 6.4.1（2026-12-27） · Rust 製 CLI と MCP サーバー · 対象 TypeScript、JavaScript、Python、C、Go、Ruby、Java、Kotlin、PHP、C#、PowerShell、Swift · MIT</p>
 
 <section id="overview" aria-labelledby="overview-title">
 <h2 class="sec-head" id="overview-title">01 — 元のコードの振る舞いを記録し、Rust の移植をそれと照合する</h2>
 <div class="ve-card ve-card--hero">
-<span class="eyebrow">PROFILE → PLAN → BRIDGE → RECORD → PORT → DIFF → BENCH → SHADOW → GATE</span>
-<p class="hero-title"><strong>コードを翻訳するツールではない。Rust を書くのはエージェントか人で、rust-anything は「どこを移すか」「元と同じ振る舞いか」「出荷してよいか」を判定する。</strong></p>
-<p>rust-anything は、既存のアプリを 1 単位（unit）ずつ Rust に移すための CLI です。元のコードを生成した境界値入力で実行して結果を <code>cases.jsonl</code> に記録し、Rust 側の実装をその記録と 1 件ずつ照合します。呼び出し側は元の API のまま Rust を呼べるよう、言語ごとのバインディング（ブリッジ）も生成します。</p>
-<p>使い方は 2 通りあります。遅い部分だけを移す（ホットパスの移植）か、CLI・HTTP サーバー・ライブラリをまるごと純粋な Rust にする（アプリ全体の移植）かです。どちらも同じループを単位ごとに回し、<code>gate</code> が通るまで完了とみなしません。</p>
+<span class="eyebrow">PROFILE → ANALYZE → BRIDGE → RECORD → PORT → DIFF → BENCH → SHADOW → GATE → ENABLE</span>
+<p class="hero-title"><strong>コードを翻訳するツールではない。Rust を書くのはエージェントか人で、rust-anything は「移す価値があるか」「どこを移すか」「元と同じ振る舞いか」を調べる。</strong></p>
+<p>rust-anything は、既存のプログラムを 1 単位（unit）ずつ Rust に移すための CLI です。元のコードを実行して呼び出しと結果を <code>cases.jsonl</code> に記録し、同じ入力を Rust の実装に流して差を出します。呼び出し側が元の API のまま Rust を呼べるよう、言語ごとのバインディング（ブリッジ）も生成します。CLI、ローカルの MCP サーバー、同梱スキルは、コードや記録を外部に送らず、アカウントも要りません。</p>
+<p>使い方は 2 通りです。遅い部分だけを移す（ホットパスの移植）か、CLI・HTTP サーバー・ライブラリをまるごと Rust にする（アプリ全体の移植）かです。移す前に <code>rust-anything worth-it . -- python3 bench.py</code> を実行すると、ワークロードを 1 回計測し、「その関数の時間がゼロになっても全体で何倍までしか速くならないか」という上限を出します。全部移しても目標に届かない場合は「元のままにする」と答えます。</p>
 </div>
 <div class="kpi-row">
-<div class="ve-kpi-card"><div class="ve-kpi-card__value">6</div><div class="ve-kpi-card__label">対応言語（＋プレビュー 2）</div></div>
-<div class="ve-kpi-card"><div class="ve-kpi-card__value">15</div><div class="ve-kpi-card__label">MCP ツール</div></div>
-<div class="ve-kpi-card"><div class="ve-kpi-card__value">38,251</div><div class="ve-kpi-card__label">README 記載の記録ケース数（不一致 0）</div></div>
-<div class="ve-kpi-card"><div class="ve-kpi-card__value">20x</div><div class="ve-kpi-card__label">x18n 検索（50,000 キー、バッチ）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">12</div><div class="ve-kpi-card__label">対応言語（実コードで確認 9、fixtures のみ 3）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">41</div><div class="ve-kpi-card__label">MCP ツール</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">17,224</div><div class="ve-kpi-card__label">Prettier の一致した記録ケース（全件）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">7.9%</div><div class="ve-kpi-card__label">同ケースのうち元の Prettier に任せた割合</div></div>
 </div>
 <div class="card-grid three">
-<article class="ve-card"><span class="eyebrow">HOT PATH</span><h3>遅いループだけを移す</h3><p><code>profile</code> で時間を使っている関数と呼び出し元を見つけ、<code>--batch</code> でループごと Rust に移します。1 回ずつ呼ぶ移植は多くの場合、元より遅くなります。</p></article>
-<article class="ve-card"><span class="eyebrow">WHOLE APP</span><h3>アプリをまるごと移す</h3><p>アプリの入出力を外側から記録し、入口を Rust の「フロントドア」に置き換えてから、単位ごとに Rust へ切り替えます。最後に <code>app lift</code> で元のコードへのフォールバックを外します。</p></article>
-<article class="ve-card"><span class="eyebrow">AGENT</span><h3>エージェントから使う</h3><p><code>rust-anything setup</code> が Claude Code・Codex・Cursor・Gemini CLI に MCP サーバーとワークフロー用スキルを登録します。各ステップは MCP ツールとして呼べます。</p></article>
+<article class="ve-card"><span class="eyebrow">HOT PATH</span><h3>遅いループだけを移す</h3><p><code>profile</code> で時間を使っている関数と呼び出し元を見つけ、<code>--batch</code> でループごと Rust に移します。<code>go</code> はこの流れを通しで実行します。小さな関数を 1 回ずつ呼ぶ移植は、元より遅くなることがあります。</p></article>
+<article class="ve-card"><span class="eyebrow">WHOLE APP</span><h3>アプリをまるごと移す</h3><p>アプリの入出力を外側から記録し、入口を Rust の「フロントドア」に置き換えてから、単位ごとに Rust へ切り替えます。フォールバックが 0 になれば <code>app lift</code> で単体の Rust アプリにします。</p></article>
+<article class="ve-card"><span class="eyebrow">AGENT</span><h3>エージェントから使う</h3><p><code>rust-anything setup</code> が Claude Code・Codex・Cursor・Gemini CLI・OpenCode に MCP サーバーを登録します（スキルは Gemini CLI を除く）。各ステップは MCP ツールとして呼べます。</p></article>
 </div>
 </section>
 
 <section id="loop" aria-labelledby="loop-title">
 <h2 class="sec-head" id="loop-title">02 — 移植のループ</h2>
-<p>1 単位の移植は次の流れで進みます。元のコードが常に正（source of truth）で、記録したすべてのケースが一致し、<code>gate</code> が通るまで出荷しません。呼び出し側は最初から最後まで元の API を使い続けます。</p>
+<p>1 単位の移植は次の流れで進みます。元のコードを正とし、記録との差を移植側で直して <code>gate</code> を通してから、呼び出し側を切り替えます。呼び出し側は最初から最後まで元の API を使います。</p>
 <figure class="graph-example">
 <svg viewBox="0 0 960 315" role="img" aria-labelledby="loop-svg-title">
-<title id="loop-svg-title">1 単位の移植ループ。profile で時間のかかる箇所を調べ、analyze で移す順序を決め、bridge で Rust のクレートとラッパーを生成する。record が元のコードの振る舞いを cases.jsonl に記録し、エージェントか人が port.rs を書く。diff で全ケースを照合し、bench で速度を比べ、shadow で本番で両方を並行実行し、gate が通れば完了。diff で不一致があれば port.rs を直す。</title>
+<title id="loop-svg-title">1 単位の移植ループ。profile で時間のかかる箇所を調べ、analyze で移す順序を決め、bridge で Rust のクレートとラッパーを生成する。record が元のコードの振る舞いを cases.jsonl に記録し、エージェントか人が port.rs を書く。diff で全ケースを照合し、bench で速度を比べ、shadow で本番で両方を並行実行し、gate が通れば enable で切り替える。diff で不一致があれば port.rs を直す。</title>
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--chart-1); stroke: none;"/></marker></defs>
 <rect x="10" y="30" width="200" height="80" rx="8"/>
 <text x="110" y="64" text-anchor="middle">profile</text>
@@ -304,7 +305,7 @@
 <text x="350" y="228" text-anchor="middle" class="small">速いか / 本番で並行実行</text>
 <rect class="fix" x="10" y="170" width="200" height="80" rx="8"/>
 <text x="110" y="204" text-anchor="middle">gate</text>
-<text x="110" y="228" text-anchor="middle" class="small">通れば完了</text>
+<text x="110" y="228" text-anchor="middle" class="small">通れば enable で切替</text>
 <path d="M210,70 L246,70" marker-end="url(#arr)"/>
 <path d="M450,70 L486,70" marker-end="url(#arr)"/>
 <path d="M690,70 L726,70" marker-end="url(#arr)"/>
@@ -315,54 +316,109 @@
 <path class="back" d="M620,250 C640,290 790,290 810,254" marker-end="url(#arr)"/>
 <text class="edge-label" x="715" y="308" text-anchor="middle">不一致なら port.rs を直す（記録は直さない）</text>
 </svg>
-<figcaption>README の「How it works」「The loop」と skills/rust-anything/SKILL.md をもとに作図。</figcaption>
+<figcaption>docs/how-it-works.md の「How it works」「The loop」をもとに作図。</figcaption>
 </figure>
 <div class="ve-table-wrap">
 <table>
-<caption>README「The loop」より</caption>
+<caption>主なコマンド（docs/how-it-works.md「The loop」。<code>map</code> と <code>drift</code> は同「Keep up with the original」と docs/tools.md）</caption>
 <thead><tr><th>コマンド</th><th>何をするか</th></tr></thead>
 <tbody>
-<tr><td><code>profile &lt;repo&gt; -- node bench.mjs</code></td><td>実際のワークロードを言語ごとの標準プロファイラー（node <code>--cpu-prof</code>、cProfile、<code>go test</code> の pprof、JFR、Ruby のトレーサー）で走らせ、関数を包含時間順に並べ、呼び出し元とバッチ化すべきループを示す。numba・Cython・JAX でコンパイル済みのコードは移しても速くならないと警告する</td></tr>
-<tr><td><code>analyze &lt;repo&gt;</code></td><td>単位の一覧、移植順序（ウェーブ）、<code>file:line</code> つきのリスク、単位ごとのブリッジ、依存パッケージに対応するクレート、最初に移すべき単位（<code>start_here</code>）。<code>--json</code> はスキーマ <code>rust-anything/analyze@1</code></td></tr>
-<tr><td><code>bridge &lt;repo&gt; &lt;unit&gt;</code></td><td>バインディング（<code>lib.rs</code> と元の言語が読み込むラッパー）と移植用のスタブ <code>port.rs</code> を持つクレートを作る。空でないフォルダーには書かない</td></tr>
-<tr><td><code>record &lt;crate&gt;</code></td><td>元のコードを生成した境界値入力（非 ASCII、絵文字、<code>-0</code>、<code>NaN</code>、浮動小数を期待する箇所への整数など）と、引数ごとの意味上の罠（文字列長と大小文字、符号付き除算、オーバーフロー、浮動小数の表示、マップと並び順）で実行し、<code>cases.jsonl</code> に保存。<code>--from-tests -- npx jest</code>（または <code>-- pytest</code>）で元のテストスイートが行う呼び出しも記録する</td></tr>
-<tr><td><code>build &lt;crate&gt;</code></td><td>Rust 側をビルド（<code>.node</code>、wasm パッケージ、Python 拡張、共有ライブラリ）</td></tr>
-<tr><td><code>diff &lt;crate&gt;</code></td><td>記録したケースを、元の呼び出し側と同じ経路で Rust に流し、不一致を列挙</td></tr>
-<tr><td><code>bench &lt;crate&gt;</code></td><td>記録したケースで元と Rust をブリッジ込みで計測し、「出荷」「遅い関数は残す」「もっと大きな単位を移す」などの判定を出す（1.1x 以上で速い、0.9x 未満で遅い）</td></tr>
-<tr><td><code>shadow &lt;crate&gt;</code></td><td>両方を実行して元の結果を返し、不一致だけを報告するドロップイン。<code>RUST_ANYTHING_MODE=old|shadow|new</code> で切り替え</td></tr>
-<tr><td><code>gate &lt;crate&gt;</code></td><td>fmt、clippy <code>-D warnings</code>、テスト、<code>unsafe</code> の監査、未移植の関数がないこと、元のエラー経路ごとに失敗ケースが記録されていること、元がエラーを返す箇所に <code>unwrap</code>/<code>expect</code>/<code>panic!</code> がないこと、ビルド、API、振る舞い、コード量（元の 3 倍＋50 行まで）</td></tr>
+<tr><td><code>go -- python3 app.py</code></td><td>ホットパスの一連の流れ。<code>--agent claude</code> / <code>codex</code> / 任意のコマンドで移植をエージェントに渡し、build、diff、gate、bench まで進め、すべて通り呼び出し側から見て遅くならない場合だけ切り替える。<code>--agent</code> がなければ <code>TASK.md</code> を書いて止まる</td></tr>
+<tr><td><code>worth-it &lt;repo&gt; -- &lt;workload&gt;</code></td><td>移す価値があるか。実行全体と関数ごとの高速化の上限、エージェントのトークン消費の目安</td></tr>
+<tr><td><code>profile &lt;repo&gt; -- node bench.mjs</code></td><td>実ワークロードを言語ごとのプロファイラーで走らせ、時間を使う関数、呼び出し元、バッチ化すべきループを示す。コンパイル済みのコードは移しても得るものが少なく、待ち時間は縮まないと示す</td></tr>
+<tr><td><code>analyze &lt;repo&gt;</code></td><td>単位の一覧、移植順序、<code>file:line</code> つきのリスク、単位ごとのブリッジ、依存パッケージに対応するクレート。モデルは使わず、コードも変更しない</td></tr>
+<tr><td><code>bridge &lt;repo&gt; &lt;unit&gt;</code></td><td>バインディングと移植用のスタブ <code>port.rs</code> を持つクレートを作る</td></tr>
+<tr><td><code>record &lt;crate&gt;</code></td><td>生成した境界値と言語ごとの意味上の罠で元のコードを実行し、<code>cases.jsonl</code> に保存。TS/JS と Python はソース内の定数周辺や、他の入力が通らない条件に届く入力も探す。<code>--inputs</code>、<code>--from-tests</code> で実際の入力を足し、<code>--pin-clock</code>（TS/JS の napi、Python）で時刻と乱数を固定する</td></tr>
+<tr><td><code>diff &lt;crate&gt;</code></td><td>記録を Rust に流して不一致を列挙。最初に違った場所を JSON パスで示し、原因らしさ（浮動小数の丸め、null と undefined など）でまとめる</td></tr>
+<tr><td><code>fuzz &lt;crate&gt;</code></td><td>新しい seed の入力を元と Rust の両方に流し、記録が漏らしていた差を報告。<code>--generator</code> で自作の入力生成器も使える</td></tr>
+<tr><td><code>bench &lt;crate&gt;</code></td><td>記録したケースで元と Rust をブリッジ込みで計測</td></tr>
+<tr><td><code>shadow &lt;crate&gt;</code></td><td>両方を実行して元の結果を返し、不一致を報告するドロップイン。PHP、C#、PowerShell、Swift には対応しない</td></tr>
+<tr><td><code>gate &lt;crate&gt;</code></td><td>振る舞い、ビルド品質、テスト、抜け道を検査する（04 節）</td></tr>
+<tr><td><code>enable</code> / <code>disable &lt;crate&gt;</code></td><td>TS/JS、Python、PowerShell の単位で、呼び出し側を Rust に切り替え、また戻す。<code>disable</code> は追加した行だけを消してバイト単位で元に戻す。切り替えは <code>rust/audit.jsonl</code> に追記される</td></tr>
+<tr><td><code>report</code> / <code>map</code> / <code>drift</code></td><td>PR 用の報告書、全単位の状態、記録した入力を元のコードに再び与え、答えが変わったもの</td></tr>
 </tbody>
 </table>
 </div>
-<div class="ve-callout"><strong>記録は直さない：</strong>SKILL.md は「不一致は振る舞いの違いであり、直すのは移植側で、記録ではない」としています。意図して違う結果にするケースは <code>known-diffs.jsonl</code> に理由とともに書き、<code>diff</code> と <code>gate</code> はその結果のときだけ合格として数えます（CHANGELOG の Unreleased 項目）。</div>
-<p><code>record</code> は元の単位のファイルの指紋（<code>recorded-from.json</code>）も保存します。後で元のコードが変わると <code>diff</code> が警告し、<code>gate</code> は再記録するまで失敗します。</p>
+<h3>1 回の呼び出しで何を比べるか</h3>
+<ul>
+<li>戻り値か例外。TS/JS、Python、Ruby、Go、Java、Kotlin、PHP、C# の関数（クラスのメソッドは除く）は、呼び出し後の引数（書き換えた場合）と標準出力も比べる。標準エラーは比べない。</li>
+<li>例外は型（クラス）で比べる。メッセージまで比べるのは <code>record --messages</code> を付けた単位だけ。型のないエラーを持つ Go と C、Swift は既定で文言も比べる。</li>
+<li>TS/JS と Python のクラスは、到達できる状態を幅優先で列挙し、状態を見分ける呼び出し列まで記録する（既定の上限は 100 状態、深さ 8）。</li>
+</ul>
+<div class="ve-callout"><strong>記録は直さない：</strong>不一致は移植側を直します。意図して違う結果にするケースは <code>known-diffs.jsonl</code>、まだ直せていないケースは <code>known-failures.txt</code> に書きます。どちらも <code>gate</code> は件数を指定した承認（<code>--accept-known-diffs N</code> など）なしには増やせません。</div>
+<p><code>record</code> は元のファイルの指紋（<code>recorded-from.json</code>）も保存します。元のコードが変わると <code>diff</code> が指摘し、<code>gate</code> は記録し直すまで失敗します。</p>
 </section>
 
 <section id="languages" aria-labelledby="languages-title">
 <h2 class="sec-head" id="languages-title">03 — 言語ごとの単位とブリッジ</h2>
-<p>手順は全言語で共通で、違うのはブリッジだけです。言語は <code>go.mod</code>、<code>pom.xml</code>、<code>pyproject.toml</code>、<code>Gemfile</code>、<code>package.json</code> などから判定され、<code>--lang</code> で上書きできます。型は各言語のソース（TS の型、Python の型ヒント、C・Go・Java の宣言、Ruby の YARD タグ）から取り、型のない引数でも数値として使われていれば数値と推定します。</p>
+<p>手順はほぼ共通で、違うのはブリッジと、言語ごとに使えるコマンドの範囲です。言語は <code>go.mod</code>、<code>pom.xml</code>、<code>pyproject.toml</code>、<code>Gemfile</code>、<code>composer.json</code>、<code>package.json</code>、<code>Package.swift</code> などから判定し、<code>--lang</code> で上書きできます。</p>
 <div class="ve-table-wrap wrap-first">
 <table>
-<caption>README「Languages」より</caption>
-<thead><tr><th>言語</th><th>単位</th><th>ブリッジ</th><th>記録・再生を行うもの</th></tr></thead>
+<caption>docs/languages.md、README「Languages」、docs/STATUS.md より</caption>
+<thead><tr><th>言語</th><th>単位</th><th>ブリッジ</th><th>確認状況</th></tr></thead>
 <tbody>
-<tr><td>TypeScript / JavaScript</td><td>フォルダーかファイル</td><td>napi-rs または wasm-bindgen と生成したバイナリワイヤー。クラスと async も対象</td><td>Node が <code>.ts</code> をそのまま実行</td></tr>
-<tr><td>Python</td><td>パッケージかモジュール</td><td>PyO3（abi3）、直接変換、型つき例外</td><td>Python が元のコードを import</td></tr>
-<tr><td>C</td><td><code>.c</code> ファイル</td><td>元の名前とヘッダーを持つ <code>extern "C"</code> 関数</td><td>元を共有ライブラリにして ctypes で呼ぶ。1 ケースごとに fork</td></tr>
-<tr><td>Go</td><td>パッケージ</td><td>型つき cgo 呼び出しとバイナリワイヤー。元の API のパッケージに収める</td><td>生成した Go のドライバー（別モジュール）</td></tr>
-<tr><td>Ruby</td><td>モジュール関数のファイルかフォルダー</td><td>元のモジュールの下に置く magnus 拡張</td><td>生成した Ruby のドライバー</td></tr>
-<tr><td>Java</td><td><code>public static</code> メソッドのパッケージ</td><td>型つき JNI とバイナリワイヤー。元のメソッドを持つラッパークラス</td><td>生成したリフレクションのドライバー</td></tr>
-<tr><td>PHP（プレビュー）</td><td>関数と <code>public static</code> メソッドのフォルダー</td><td>未対応（PHP FFI 経由を予定）</td><td>アプリ全体の <code>app record</code> / <code>app replay</code> / フロントドアのみ</td></tr>
-<tr><td>C#（プレビュー）</td><td><code>public static</code> メソッドのフォルダー</td><td>未対応（P/Invoke 経由を予定）</td><td>アプリ全体の <code>app record</code> / <code>app replay</code> / フロントドアのみ</td></tr>
+<tr><td>TypeScript / JavaScript</td><td>フォルダーかファイル</td><td>napi-rs または wasm-bindgen。クラスと async も対象</td><td>実コード（ESLint、Prettier、json-server、Fuse.js、vercel/ms、Maskito）</td></tr>
+<tr><td>Python</td><td>パッケージかモジュール</td><td>PyO3（abi3）、型つき例外</td><td>実コード（CPython の <code>colorsys</code>、2,400 件一致）</td></tr>
+<tr><td>Go</td><td>パッケージ</td><td>型つき cgo 呼び出し</td><td>実コード（<code>path</code>、2,642 件一致）</td></tr>
+<tr><td>Ruby</td><td>モジュール関数のファイルかフォルダー</td><td>magnus 拡張</td><td>実コード（<code>shellwords</code>、1,617 件一致）</td></tr>
+<tr><td>Java</td><td><code>public static</code> メソッドのパッケージ</td><td>型つき JNI</td><td>実コード（JDK 21、4,492 件一致）</td></tr>
+<tr><td>C</td><td><code>.c</code> ファイル</td><td>元の名前を持つ <code>extern "C"</code> 関数</td><td>実コード（ffmpeg libavutil、glibc）</td></tr>
+<tr><td>C#</td><td><code>public static</code> メソッドのファイルかフォルダー</td><td>P/Invoke と JSON ディスパッチャー</td><td>実コード（Google.Protobuf、2,941 件一致）</td></tr>
+<tr><td>PHP</td><td>関数と、static メソッドだけを公開する <code>final</code> クラス</td><td>ext-ffi と JSON ディスパッチャー</td><td>実コード（PEAR <code>XML_Util</code>、1,838 件一致）</td></tr>
+<tr><td>Kotlin</td><td>トップレベル関数と <code>@JvmStatic</code> を持つ Gradle モジュール</td><td>Java と同じ JNI</td><td>fixtures のみ。Android 実機 1 台では 291 件中 279 件一致、12 件は未調査</td></tr>
+<tr><td>PowerShell</td><td><code>.psm1</code> / <code>.ps1</code> の関数</td><td>P/Invoke と JSON ディスパッチャー</td><td>fixtures のみ</td></tr>
+<tr><td>Swift</td><td>トップレベル関数のファイル</td><td>C ABI と JSON ディスパッチャー</td><td>fixtures のみ</td></tr>
 </tbody>
 </table>
 </div>
-<p>元のリポジトリには何も書き込みません。記録と照合は元の言語の実行環境で、生成したドライバーを使って行います（DECISIONS.md の M4）。エラーの比較は例外の型（Python、Ruby、Java）、Go の <code>error</code> はメッセージ、Go の panic は panic であることで行い、移植側は <code>Err("TypeName: message")</code> を返します。C で入力が契約外になりクラッシュしたケースは <code>crash: &lt;signal&gt;</code> と記録され、移植側の結果は何でも合格になります。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<caption>言語で使えないもの（docs/STATUS.md ほか）</caption>
+<thead><tr><th>機能</th><th>制限</th></tr></thead>
+<tbody>
+<tr><td><code>shadow</code></td><td>PHP、C#、PowerShell、Swift は非対応</td></tr>
+<tr><td><code>enable</code></td><td>TS/JS、Python、PowerShell のみ（wasm の単位は未検証）。C はリンク、PHP・C#・Swift は生成ラッパーの差し替え、Go・Ruby・Java・Kotlin はシャドウモジュール（<code>new</code> モード）で手動</td></tr>
+<tr><td><code>profile</code>（<code>worth-it</code>、<code>go</code> も同様）</td><td>C、Kotlin、PHP、C#、PowerShell、Swift は非対応</td></tr>
+<tr><td><code>--batch</code></td><td>C、PHP、C#、PowerShell、Swift は非対応。実コードで確認済みなのは TS/JS のみ</td></tr>
+<tr><td><code>gate</code> の held-out</td><td>TS/JS の napi と Python の PyO3 だけ。ほかの言語は記録したケースのみで判定</td></tr>
+</tbody>
+</table>
+</div>
+<p>型は各言語のソース（TS の型、Python の型ヒント、C・Go・Java・Kotlin・C# の宣言、Ruby の YARD、PHP の型と phpdoc）から取ります。型のない引数を使われ方から数値と推定するのは Python と Ruby だけです。PHP、C#、PowerShell の呼び出しは JSON を介すため（C# は 1 回 1〜3 µs、PowerShell はスカラー数個で約 0.1 ms）、小さな関数は元より遅くなります。</p>
+</section>
+
+<section id="gate" aria-labelledby="gate-title">
+<h2 class="sec-head" id="gate-title">04 — gate は何を検査するか</h2>
+<p>記録した答えを表にして返す、元のプログラムを呼び出す、落ちるテストを消す、記録を書き換える。どれも移植をせずに <code>diff</code> を通す方法です。<code>gate</code> は fmt、clippy <code>-D warnings</code>、テスト、<code>unsafe</code> の監査、未移植の関数がないこと、元のエラー経路の記録、ビルドに加えて、次を検査します。</p>
+<div class="ve-table-wrap wrap-first">
+<table>
+<caption>docs/how-it-works.md「What gate refuses to count」より</caption>
+<thead><tr><th>検査</th><th>落とすもの</th></tr></thead>
+<tbody>
+<tr><td><code>literals</code></td><td>元のソースにないのに、記録の引数や結果と同じ値（8 文字以上の文字列、有効 5 桁以上の数値）が移植側に 3 つ以上ある</td></tr>
+<tr><td><code>runtime</code> / <code>spawns</code></td><td>移植側がプロセスを起動する、実行時にライブラリや元のコードを読み込む、記録ファイルを取り込む、<code>build.rs</code> を使う</td></tr>
+<tr><td><code>tests</code></td><td>前回の合格よりテストやアサーションが減った、<code>#[ignore]</code> が増えた</td></tr>
+<tr><td><code>recording</code></td><td>記録が古い、書き換え・削除された、<code>recorded-from.json</code> がない</td></tr>
+<tr><td><code>accepted diffs</code></td><td>承認していない既知の差分が増えた</td></tr>
+<tr><td><code>canary</code></td><td>期待値を変えて再生しても「一致」になる（計算せず期待値を返している）</td></tr>
+<tr><td><code>held-out</code></td><td>記録にない新規入力（関数ごとに既定 50）、記録を 1 か所変えた入力、定数周辺の入力で元と違う。TS/JS の napi と Python の PyO3 のみ</td></tr>
+<tr><td><code>size</code></td><td>移植が元の行数の 3 倍＋50 行を超える。超える場合は理由を ADR に書いて人が許可する</td></tr>
+</tbody>
+</table>
+</div>
+<p>結果の末尾には、何を試し、何が分からないかが出ます。<code>unknown</code> の行は、切り替える前に読む前提です。</p>
+<div class="ve-code-block"><pre><code>Matches the original on everything tried. Not shown by these tests: 1 error path (...); ...
+  tested    200 recorded calls, 150 new inputs
+  unknown   1 error path (levy at src/ledger.ts:5): no recorded call reached it
+  rests on  float tolerance 1e-9
+This is a test result, not a proof. Other inputs may differ.</code></pre></div>
+<p>浮動小数の許容差、キー順の無視、既知の差分などで判定を緩めると、出力の 1 行目が <code>comparison loosened:</code> になります。MCP サーバーは <code>force</code> や <code>accept_*</code> などの緩める引数を拒否し、利用者に確認するようエージェントに伝えます（<code>--allow-loosening</code> で起動すると許可）。</p>
+<p><code>selftest</code> は、わざと間違えた移植や記録の改ざんを作り、<code>diff</code> か <code>gate</code> が拒否するかを確かめます（TS/JS と Python）。リポジトリの記載では 2026-12-19、macOS arm64 で 42 行中、誤り 40 行をすべて検出し、正しい移植 2 行は合格しています。</p>
 </section>
 
 <section id="whole-app" aria-labelledby="whole-app-title">
-<h2 class="sec-head" id="whole-app-title">04 — アプリ全体を純粋な Rust にする</h2>
-<p>目標は、元のアプリと同じ振る舞いをする純粋な Rust のアプリで、元のコードは参照用に残します。<code>record</code> と <code>diff</code> が 1 単位を検証するのに対し、<code>app record</code> と <code>app replay</code> はアプリを外側から（ブラックボックスとして）検証します。</p>
+<h2 class="sec-head" id="whole-app-title">05 — アプリ全体を Rust にする</h2>
+<p>目標は、元のアプリと同じ振る舞いをする Rust のアプリで、元のコードは参照用に残します。<code>record</code> と <code>diff</code> が 1 単位を検証するのに対し、<code>app record</code> と <code>app replay</code> はプログラムを外側から検証します。外側からの検証はどの言語にも使え、<code>app replay --build "&lt;command&gt;"</code> で別の言語や手書きの書き直しも照合できます。実プロジェクトで確認済みなのは Node のサーバーと CLI で、ほかの言語は fixtures での確認です。</p>
 <figure class="graph-example">
 <svg viewBox="0 0 960 230" role="img" aria-labelledby="app-svg-title">
 <title id="app-svg-title">アプリ全体の移植の流れ。analyze --whole-app で形と依存と決定事項を出し、app record でアプリの外から見た振る舞いを記録する。app front-door で入口を Rust にし、最初は全コマンドを元のアプリに転送する。単位ごとに移植ループを回して app wire で Rust に切り替え、フォールバック率を下げる。フォールバック率 0 で全単位が gate を通れば app lift で純粋な Rust にする。</title>
@@ -394,196 +450,233 @@
 <path class="back" d="M700,150 C690,200 560,200 540,154" marker-end="url(#arr2)"/>
 <text class="edge-label" x="480" y="215" text-anchor="middle">各段階で app replay が 100% 合格であることを確かめ、フォールバック率を下げていく</text>
 </svg>
-<figcaption>README「Port a whole app」の 2 つ目の図と本文をもとに作図。</figcaption>
+<figcaption>docs/how-it-works.md「How it works」の 2 つ目の図と docs/whole-apps.md「Port a whole app」をもとに作図。</figcaption>
 </figure>
 <ol class="steps">
 <li><h3>計画する</h3><div class="ve-code-block"><pre><code>rust-anything analyze . --whole-app</code></pre></div><p>アプリの形（CLI・サーバー・ライブラリ）と入口、import か宣言されているすべての外部依存と対応するクレート、互いに import し合う単位をまとめた移植順序、推奨回答つきの番号つき決定事項を出します。</p></li>
 <li><h3>アプリの振る舞いを外から記録する</h3><div class="ve-code-block"><pre><code>rust-anything app record . -- python3 cli.py   # 元のアプリを起動するコマンド
-rust-anything app replay .                     # 元のアプリ自身が 100% 合格すること</code></pre></div><p>入力は、アプリの Markdown やシェルファイルにある <code>$ mytool ...</code> の例、<code>--inputs</code> の JSONL、そこから派生させた罠（非 ASCII、負の除算、オーバーフロー、ファイルなしなど）です。各ケースを 2 回実行し、2 回で違った部分は <code>[..]</code> のワイルドカードにします。ケースは <a href="https://docs.rs/trycmd">trycmd</a> 形式で <code>rust/app-cases/</code> に保存され、手で読んで編集できます。</p></li>
+rust-anything app replay .                     # 元のアプリ自身が 100% 合格すること</code></pre></div><p>入力は、アプリの Markdown やシェルファイルにある <code>$ mytool ...</code> の例、<code>--inputs</code> の JSONL、そこから派生させた罠（非 ASCII、負の除算、オーバーフロー、ファイルなしなど）です。各ケースを 2 回実行し、2 回で違った部分は <code>[..]</code> のワイルドカードにします。ケースは <a href="https://docs.rs/trycmd">trycmd</a> 形式で <code>rust/app-cases/</code> に保存され、手で読めます。記録後にケースのファイルを書き換えると不合格になるため、記録し直すか、意図した編集なら <code>rust/app-cases/rust-anything.cases.json</code> の該当エントリを削除します。</p><p>CLI が書いた・消したファイルは指定なしで比べます。外向き HTTP、メール、DB の状態は <code>--effects</code> や <code>--db-dump</code> を指定した場合に記録して比べます。サーバーが書いたファイルは <code>--db-dump</code> でしか比べられません。</p></li>
 <li><h3>入口を Rust にする</h3><div class="ve-code-block"><pre><code>rust-anything app front-door .                   # rust/app: 全コマンドを元のアプリに転送
-rust-anything app wire . textkit --command upper # textkit-rs が gate を通った後</code></pre></div><p><code>app front-door</code> は記録したケースのコマンドとフラグを clap で受け付ける Rust のバイナリ <code>rust/app</code> を作り、最初は全コマンドを同じ argv・stdin・環境変数で元のアプリに渡します。直後の replay は「100% 合格、フォールバック率 100%」です。<code>app wire</code> は単位のクレートに <code>gate</code> をかけてから <code>rust/app</code> に組み込み、指定したコマンドを Rust に振り向けます。<code>RUST_ANYTHING_UNIT_&lt;NAME&gt;=original</code> で単位ごとに元へ戻せます。</p></li>
-<li><h3>純粋な Rust にする</h3><div class="ve-code-block"><pre><code>rust-anything app lift .</code></pre></div><p>フォールバック率 0 かつ全単位が <code>gate</code> を通るまでは拒否し、何が阻んでいるかを示します。条件を満たすと、まずコピー上でフォールバック経路と切り替えスイッチを外し、各単位をバインディングなしの普通のライブラリにし、<code>cargo test</code> でケースを走らせる <code>rust/app/tests/app_cases.rs</code> を追加します。チェックリスト（fmt、clippy、テスト、<code>rust/DECISIONS.md</code> の全ターゲットのビルド、純粋なバイナリでの replay）がすべて通ったときだけ書き戻します。元のコードには触れません。</p></li>
+rust-anything app wire . textkit --command upper # textkit-rs が gate を通った後</code></pre></div><p><code>app front-door</code> は記録したケースのコマンドとフラグを clap で受け付ける Rust のバイナリ <code>rust/app</code> を作り、最初は全コマンドを同じ argv・stdin・環境変数で元のアプリに渡します。直後の replay は「100% 合格、フォールバック率 100%」です。<code>app wire</code> は単位のクレートに <code>gate</code> をかけてから <code>rust/app</code> に組み込み、指定したコマンドを Rust に振り向けます。引数の解析、移植の呼び出し、出力を行う <code>src/units/&lt;unit&gt;.rs</code> は雛形だけが作られるので、エージェントか人が書いてから <code>app wire</code> を再実行します。<code>RUST_ANYTHING_UNIT_&lt;NAME&gt;=original</code> で単位ごとに元へ戻せます。</p></li>
+<li><h3>単体の Rust アプリにする</h3><div class="ve-code-block"><pre><code>rust-anything app lift .</code></pre></div><p>フォールバック率 0 かつ全単位が <code>gate</code> を通るまでは拒否し、何が阻んでいるかを示します。条件を満たすと、まずコピー上でフォールバック経路と切り替えスイッチを外し、各単位をバインディングなしの普通のライブラリにし、<code>cargo test</code> でケースを走らせる <code>rust/app/tests/app_cases.rs</code> を追加します。チェックリスト（fmt、clippy、テスト、<code>rust/DECISIONS.md</code> の全ターゲットのビルド、純粋なバイナリでの replay）がすべて通ったときだけ書き戻します。元のコードには触れません。</p></li>
 </ol>
 <h3>サーバーとライブラリ</h3>
 <div class="card-grid">
 <article class="ve-card"><span class="eyebrow">HTTP SERVER</span><h3><code>--http</code></h3><p><code>app record . --http -- node server.js</code> で、ドキュメント中の <code>curl</code> 行、<code>--inputs</code>、パスやクエリ・本文の罠からリクエストを作ります。フロントドアは axum のサーバーで、どの単位も答えないルートを元のサーバーにプロキシします。<code>app wire . api --route 'GET /users/{id}'</code> でルート単位に切り替えます。</p></article>
-<article class="ve-card"><span class="eyebrow">LIBRARY</span><h3>公開 API が入口</h3><p>プロセスを再生できないので、各単位の記録ケースが証拠になります。<code>rust/app</code> は公開 API を持つライブラリクレートになり、<code>app wire</code> は元のパッケージが単位の代わりに import するシャドウを書きます。フォールバック率は Rust がまだ答えていない公開エクスポートの割合です。</p></article>
+<article class="ve-card"><span class="eyebrow">LIBRARY</span><h3>公開 API が入口</h3><p>プロセスを再生できないので、各単位の記録ケースが証拠になります。<code>rust/app</code> は公開 API を持つライブラリクレートになり、<code>app wire</code> は元のパッケージが単位の代わりに import するシャドウを書きます（PHP、C#、PowerShell、Swift にはシャドウがなく、停止して切り替え方を示します）。フォールバック率は Rust がまだ答えていない公開エクスポートの割合です。</p></article>
 </div>
-<p><code>app replay</code> のレポート <code>rust/app-cases/replay-report.md</code> には時刻や一時パスが入らないため、2 回の replay は同じファイルになります。README はこれをコミットし、CI で <code>git diff --exit-code</code> にかける運用を勧めています。合格状況が良くも悪くも変われば CI が落ちます。</p>
+<p><code>app replay</code> のレポート <code>rust/app-cases/replay-report.md</code> には時刻や一時パスが入らないため、同じビルドを 2 回 replay すると同じファイルになります。docs/whole-apps.md はこれをコミットし、CI で <code>git diff --exit-code</code> にかける運用を勧めています。合格状況が良くも悪くも変われば CI が落ちます。</p>
+<h3>切り替えの前後に使うもの</h3>
+<div class="ve-table-wrap">
+<table>
+<caption>docs/whole-apps.md より</caption>
+<thead><tr><th>コマンド</th><th>何をするか</th></tr></thead>
+<tbody>
+<tr><td><code>app capture</code> / <code>app inspect</code></td><td>Rust を書く前に、ローカルの 1 サーバーの通信をトレースする。平文の要求と応答は <code>--save-cases</code> を付けた場合だけ保存するので、合成データに限る</td></tr>
+<tr><td><code>app shadow</code></td><td>元が応答したまま、リクエストを Rust にも送って比べる。指定しなければ書き込みを含む全メソッドが届く。<code>--path-prefix</code> か <code>--sample-every</code> を指定すると GET・HEAD・OPTIONS だけになる。GET でもデータは変わりうるので、捨てられる状態で使う</td></tr>
+<tr><td><code>app handoff</code></td><td>CLI で、元と移植が互いの書いたファイルを読めるかを確かめる（展開時と切り戻し時）</td></tr>
+<tr><td><code>app drift</code></td><td>元のアプリと移植の両方を記録と照合し、上流の変更と移植の退行を分けて報告</td></tr>
+<tr><td><code>obligations --check</code></td><td>元が提供するコマンド、フラグ、ルートなどのうち、<code>app lift</code> を阻んでいるもの</td></tr>
+</tbody>
+</table>
+</div>
 <h3>エージェント向けの手順（whole-app スキル）</h3>
-<p>スキルの whole-app.md は、Matt Pocock の skills から取り入れた次の進め方をエージェントに指示します。</p>
+<p>スキルの whole-app.md は、Matt Pocock の skills を下敷きにした次の進め方をエージェントに指示します。</p>
 <ul>
 <li><strong>Grilling</strong>：移植が依存する決定事項を、推奨回答つきの質問で数回に分けて利用者に聞き、決まったものを ADR として <code>rust/DECISIONS.md</code> に書く。元の用語と Rust 側の名前の対応は <code>rust/GLOSSARY.md</code>。</li>
 <li><strong>Research</strong>：バックグラウンドのエージェントが依存ごとに一次資料を読み、見つけた罠を <code>rust/research/&lt;topic&gt;.md</code> に書く。</li>
 <li><strong>セッションをまたぐ</strong>：<code>rust/MAP.md</code> に全単位の状態を置き、セッションは着手前に 1 単位を確保し、区切りごとに <code>rust/HANDOFF.md</code> を残す。同じウェーブの単位はサブエージェントで並行して移せる。</li>
 <li><strong>Cutover</strong>：デプロイ、DNS、シークレットなど利用者にしかできない手順は、各段階に戻し方を持つ対話式スクリプト <code>rust/cutover.sh</code> にする。</li>
 </ul>
+<p>移植ではなく新しく作る場合は、<code>rust-anything new</code>、<code>spec approve</code>、<code>spec check</code> を使います。元のコードがないので、利用者が承認した例が正になります。作れるのは現状コマンドラインアプリだけです。</p>
 </section>
 
 <section id="batch" aria-labelledby="batch-title">
-<h2 class="sec-head" id="batch-title">05 — ホットパス：1 回ずつ呼ぶのでなく、ループごと移す</h2>
-<p>小さな関数を 1 件ずつ Rust で呼ぶと、呼ぶたびにブリッジの費用がかかり、V8・JVM・Go が数ナノ秒で済ませる処理に負けます。README と DECISIONS.md はこれを前提にしていて、勝つのは「データを Rust 側に置いたまま、ループごと移す」場合です。</p>
+<h2 class="sec-head" id="batch-title">06 — ホットパス：1 回ずつ呼ぶのでなく、ループごと移す</h2>
+<p>小さな関数を 1 件ずつ Rust で呼ぶと、呼ぶたびにブリッジの費用がかかり、JIT のある元のコードに負けます。勝てるのは、データを Rust 側に置いたまま、ループごと移す場合です。</p>
 <div class="ve-code-block"><pre><code>rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: 実行時間の 4 分の 1。matched がキーごとに呼んでいる。バッチ化せよ
 rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text</code></pre></div>
 <div class="ve-code-block"><pre><code>const search = new FuzzyScoreBatch(keys)   // 1 回だけ
 const order = search.rank(query, 0)        // キー入力ごと。インデックスを良い順に返す</code></pre></div>
-<p><code>--batch fn:param</code> は、<code>param</code> の値の集合を 1 回だけ Rust に渡して保持するクラスを生成します。<code>run</code> は全件の結果を 1 つの配列で返し、<code>rank</code> は閾値以上の項目のインデックスを良い順に返します。全コアで実行され、エラーは元と同じです。<code>port.rs</code> に <code>FuzzyScoreIndex</code> のような構造体を書くと、小文字化や文字マスクなど項目ごとの前処理を 1 回で済ませられます。</p>
-<div class="ve-table-wrap">
+<p><code>--batch fn:param</code> は、<code>param</code> の値の集合を 1 回だけ Rust に渡して保持するクラスを生成し、呼び出しごとに全件を全コアで処理します。<code>port.rs</code> に <code>FuzzyScoreIndex</code> のような構造体を書くと、項目ごとの前処理を 1 回で済ませられます。</p>
+<div class="ve-table-wrap wrap-first">
 <table>
-<caption>README「Hot paths」より。4 コアで計測、結果が同一であることを確認済み</caption>
-<thead><tr><th>言語</th><th>ワークロード</th><th class="c">元</th><th class="c">1 回ずつ呼ぶ移植</th><th class="c">バッチ</th></tr></thead>
+<caption>x18n の検索、50,000 キー、1 文字ずつ入力（docs/how-it-works.md「Hot paths」より。結果は同一）</caption>
+<thead><tr><th>実装</th><th class="c">1 クエリ</th><th class="c">TS 比</th></tr></thead>
 <tbody>
-<tr><td>TS</td><td>x18n の検索、50,000 キー</td><td class="c">10 ms</td><td class="c">0.2–0.4x</td><td class="c"><strong>20x</strong></td></tr>
-<tr><td>Python</td><td><code>slugify</code>、20,000 文字列</td><td class="c">98 ms</td><td class="c">—</td><td class="c"><strong>17x</strong></td></tr>
-<tr><td>Ruby</td><td><code>slugify</code>、20,000 文字列</td><td class="c">110 ms</td><td class="c">—</td><td class="c"><strong>12.7x</strong></td></tr>
-<tr><td>Ruby</td><td><code>shellescape</code>（標準ライブラリ）、50,000 値</td><td class="c">88 ms</td><td class="c">—</td><td class="c"><strong>11.8x</strong></td></tr>
-<tr><td>Go</td><td><code>Slugify</code>、50,000 文字列</td><td class="c">49 ms</td><td class="c">0.93x</td><td class="c"><strong>4x</strong></td></tr>
-<tr><td>Java</td><td><code>slugify</code>、50,000 文字列</td><td class="c">43 ms</td><td class="c">0.68x</td><td class="c"><strong>3x</strong></td></tr>
+<tr><td>TS の元の実装</td><td class="c">10 ms</td><td class="c">1x</td></tr>
+<tr><td>TS に同じ絞り込みを入れた場合</td><td class="c">4.1–5.4 ms</td><td class="c">2x</td></tr>
+<tr><td>同じ移植を 1 キーずつ呼ぶ</td><td class="c">—</td><td class="c">0.2–0.4x</td></tr>
+<tr><td>バッチ、既定のインデックス（4 コア）</td><td class="c">5.1 ms</td><td class="c">1.7x</td></tr>
+<tr><td>バッチ＋<code>FuzzyScoreIndex</code>（napi、4 コア）</td><td class="c">0.45–0.56 ms</td><td class="c"><strong>18–22x</strong></td></tr>
+<tr><td>同じものを wasm（1 スレッド）</td><td class="c">0.95 ms</td><td class="c"><strong>11.5x</strong></td></tr>
 </tbody>
 </table>
 </div>
-<p>Go や Java のようにコンパイル済みの元は 1 項目あたりの処理が既に速く、バッチの利得はほぼコア数ぶんです。バッチのクレートは mimalloc を使います。システムのアロケーターでは Go のバッチが 1 スレッドより遅くなったためです（DECISIONS.md の S12）。同じ x18n の検索を wasm（1 スレッド）で動かした場合は 11.5x です。</p>
+<p>高速化の一部は Rust ではなくアルゴリズムの改善です。同じ絞り込みをした TS と比べると Rust は 7〜12x（wasm は 5x）です。</p>
+<div class="ve-table-wrap">
+<table>
+<caption>Rust はバッチ（4 コア）、元は 1 スレッド</caption>
+<thead><tr><th>言語</th><th>ワークロード</th><th class="c">元</th><th class="c">バッチ</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td><code>slugify</code>、20,000 文字列</td><td class="c">98 ms</td><td class="c"><strong>17x</strong></td></tr>
+<tr><td>Ruby</td><td><code>slugify</code>、20,000 文字列</td><td class="c">110 ms</td><td class="c"><strong>12.7x</strong></td></tr>
+<tr><td>Ruby</td><td><code>shellescape</code>、50,000 値</td><td class="c">88 ms</td><td class="c"><strong>11.8x</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>Go と Java はこの表から外されています。元のコードも 4 スレッドで動かせるためで、その条件では Java の元の実装が Rust のバッチより速かったと記載されています。</p>
 </section>
 
 <section id="cases" aria-labelledby="cases-title">
-<h2 class="sec-head" id="cases-title">06 — 実コードでの結果</h2>
-<p>リポジトリの <code>demo/</code> と docs/real-world.md に、実在のライブラリを移植した記録があります。速くならなかった結果も載せています。</p>
+<h2 class="sec-head" id="cases-title">07 — 実コードでの結果</h2>
+<p><code>demo/</code> と docs/real-world.md に移植の記録があります。アプリ全体の移植では、フロントドアが元のプログラムに回した要求も「一致」に数えられるため、Rust だけで答えた割合を分けて読みます。</p>
 <div class="ve-table-wrap wrap-first">
 <table>
-<caption>demo/x18n-core/README.md、docs/real-world.md、docs/real-world-languages.md より</caption>
-<thead><tr><th>対象</th><th>正しさ</th><th>速度</th></tr></thead>
+<caption>README「Results」と docs/real-world.md より</caption>
+<thead><tr><th>アプリ</th><th class="c">記録との一致</th><th class="c">Rust だけ</th><th>条件と速度</th></tr></thead>
 <tbody>
-<tr><td>x18n の <code>packages/core</code>（TS、29 関数）</td><td>9 単位すべて gate 合格。記録 7,925 件とシャドウ 4,600 回で不一致 0</td><td>JS から 1 回ずつ呼ぶと、ほぼすべての関数で TS より遅い（例：<code>splitKey</code> 0.03x）。ブリッジの費用が処理を上回る</td></tr>
-<tr><td><a href="https://github.com/vercel/ms">vercel/ms</a>（TS）</td><td>975/975 一致（Jest の 167 テストから 340 呼び出しを取得）</td><td>1 回ずつ 0.56x。<code>parse</code> のバッチ 100,000 件で 18x（文字列の受け渡し込みで 3.4x）</td></tr>
-<tr><td><a href="https://github.com/krisk/Fuse">Fuse.js</a>（TS、未リリースの 1.6 で実施）</td><td>3,414/3,414 一致。<code>withRust(Fuse)</code> は 360 検索で Fuse とバイト単位で同一</td><td>50,000 文字列で 91.2 ms → 2.8 ms（32x）。1 コアでは 5.3x</td></tr>
-<tr><td>Go の <code>path</code>、Ruby の <code>shellwords</code>、Python の <code>colorsys</code>、JDK と glibc の挙動</td><td>すべて gate 合格、計 13,010 件</td><td>1 回ずつでは Ruby 4.4x、Python 1.35x、Go と Java は元のほうが速い。バッチでは全言語で上回る</td></tr>
+<tr><td><a href="https://github.com/prettier/prettier">Prettier</a></td><td class="c">17,224 / 17,224</td><td class="c">15,861（92.1%）</td><td>出力はバイト単位で同一。移植していない構文や設定はファイルごと Prettier に回す。CLI は 59 ファイルで 3.63 秒 → 0.20 秒（18x）だが、大半は Node の起動を省いた分で、移植が扱う 2,360 ファイルをウォームアップ後のプロセス内で測ると、ファイル単位の中央値は約 7x、合計時間では 4.2x</td></tr>
+<tr><td><a href="https://github.com/eslint/eslint">ESLint</a></td><td class="c">10,585 / 10,585</td><td class="c">10,204（96.4%）</td><td>Rust で処理するのは、設定がすべてフラグ指定で、有効なルールが移植済み 90 個に収まる実行だけ。設定ファイルを使う実行は ESLint に回る</td></tr>
+<tr><td><a href="https://github.com/typicode/json-server">json-server</a></td><td class="c">514 / 514</td><td class="c">514（100%）</td><td><code>lift</code> 後は Node なしで応答。投稿 6 件の試験用 DB では、50 接続の <code>GET /posts</code> が毎秒 19,700 → 115,000 件（2 回目は 20,400 → 110,700）。投稿 1 万件で全件を返す場合（10 接続）は 381 → 1,514 件</td></tr>
 </tbody>
 </table>
 </div>
+<div class="ve-table-wrap wrap-first">
+<table>
+<caption>ライブラリ</caption>
+<thead><tr><th>対象</th><th>正しさ</th><th>速度</th></tr></thead>
+<tbody>
+<tr><td>ffmpeg libavutil（C）</td><td>226,447 件を通過。うち 467 件は元の C が未定義動作の入力で、結果を問わず合格。実際に一致を確認したのは 225,980 件</td><td>—</td></tr>
+<tr><td><a href="https://github.com/krisk/Fuse">Fuse.js</a>（TS）</td><td>3,414 / 3,414</td><td>50,000 文字列の検索が全コアで 32x、1 コアで 5.3x</td></tr>
+<tr><td><a href="https://github.com/vercel/ms">vercel/ms</a>（TS）</td><td>975 / 975</td><td><code>parse</code> のバッチ 100,000 件で 18x（文字列の受け渡し込み 3.4x）。1 回ずつの呼び出しと <code>format</code> は遅い</td></tr>
+<tr><td><a href="https://github.com/taiga-family/maskito">Maskito</a>（TS）</td><td>16,256 / 16,256、追加の held-out 964 件も一致</td><td>数値マスクは 1 回あたり 7.6x。電話番号パターン 0.52x、<code>parseDate</code> 0.72x は JS より遅い</td></tr>
+<tr><td><a href="https://github.com/oneilltomhq/three-rs">three-rs</a> の数学処理（第三者の移植）</td><td>4,812 / 4,812</td><td>独自バインディングが JS に勝ったのは、1 回の呼び出しで 1 曲線なら 15 回中 0 回、20 曲線で 2 回、50 曲線で 14 回</td></tr>
+</tbody>
+</table>
+</div>
+<div class="ve-callout">three-rs の事例では、複製したコードに仕込んだ近道が 4,308 件のチェックを通過し、504 件の入力を足して初めて検出されました。合格の強さは入力の選び方で決まります。</div>
 <h3>記録したケースが捕まえた違い</h3>
-<p>README と docs/real-world.md には、単純なテストは通ったが <code>diff</code> で落ちた例が挙がっています。</p>
+<p>docs/examples.md と docs/real-world.md には、移植で食い違いが出る例が挙がっています。</p>
 <div class="ve-code-block"><pre><code>198/200 cases match
 - fuzzyScore("b😀", "a😀b😀c"): expected {"ok":1997}, got {"ok":1998}</code></pre></div>
 <ul>
 <li>JS の <code>indexOf</code> は UTF-16 のコード単位で数えるため、絵文字は 2 位置になる。Rust の <code>char</code> で数えた最初の移植は不一致になり、生成された <code>utf16</code> ヘルパーを使って 2000/2000 になった。</li>
 <li><code>u</code> フラグなしの <code>/.../i</code> は ASCII しか大文字小文字を同一視しないが、Rust の <code>regex</code> は Unicode で同一視する。<code>"1 ſ"</code>（long s）やケルビン記号が秒として解釈されるところだった（vercel/ms）。</li>
 <li><code>Math.round</code> は .5 を正の方向に丸める（<code>-2.5</code> は <code>-2</code>）が、Rust の <code>round</code> は 0 から離れる方向に丸める。</li>
-<li>Fuse の Bitap は 32 ビットの JS 整数で動き、<code>1 &lt;&lt; 31</code> は負になる。移植はその値を JS と同じに保つ。</li>
 </ul>
-<p>移植の過程でツール自身の不具合も見つかり、修正されています（<code>serde_json</code> 経由で浮動小数が 1 ULP ずれる、C の記録中のクラッシュなど）。</p>
 </section>
 
 <section id="analyze" aria-labelledby="analyze-title">
-<h2 class="sec-head" id="analyze-title">07 — analyze と bridge が決めること</h2>
+<h2 class="sec-head" id="analyze-title">08 — analyze と bridge が決めること</h2>
 <h3>analyze の単位と順序</h3>
 <ul>
-<li><strong>単位</strong>：ソースファイルのフォルダー、またはパッケージのソースルート直下のファイル。<code>node_modules</code>、ビルド出力、fixtures、playground、ツール設定は除外。</li>
-<li><strong>ウェーブ</strong>：単位の import 先は前のウェーブに入る。import が循環する単位はまとめて移す。</li>
-<li><strong>ブリッジ</strong>：単位か、その import 先が Node を必要とするなら napi-rs、移植可能なコードは wasm-bindgen（ブラウザで動き続ける必要があるため）、UI とエディターのコードは JS に残す。</li>
-<li><strong>readiness と priority</strong>：readiness は安全さ（100 からリスク・規模・被依存数を引き、テストがあれば加点）。priority は readiness と価値（ループと文字列処理の密度、テスト、80〜600 行の規模）の半々。</li>
+<li><strong>対象</strong>：公開されるコード。<code>node_modules</code>、ビルド出力、fixtures、playground、ツール設定、パッケージ直下の demo・docs・example・sample は除外する。<code>--package</code>、<code>--include</code>、<code>--exclude</code> で変える。</li>
+<li><strong>単位</strong>：ソースファイルのフォルダー、またはパッケージのソースルート直下のファイル。互いに import し合うものは 1 単位にまとめる。</li>
+<li><strong>ブリッジ</strong>（TS/JS）：単位、実行時の依存、パッケージのソースのいずれかが Node を必要とするなら napi-rs、移植可能なコードは wasm-bindgen、UI とエディターのコードは JS に残す。</li>
+<li><strong>readiness と priority</strong>：readiness は 100 からリスク・行数・被依存数・依存クレートの有無を引き、テストがあれば加点。priority は readiness と価値（ループの密度、テスト、規模）の半々。</li>
+<li><strong>状態</strong>：<code>ready</code>、<code>caution</code>、<code>blocked</code>（Rust に対応するものがない依存や動的コード）、<code>keep</code>（ハードウェア寄りの C、UI）。<code>--json</code> の <code>next[]</code> は、次の行動を <code>record</code> / <code>review</code> / <code>defer</code> で示す。</li>
 </ul>
 <div class="ve-table-wrap wrap-first">
 <table>
-<caption>TS のリスク分類（README「What analyze looks at」より）。DECISIONS.md の A6 は、これらがヒューリスティックで誤検知を含むと明記している</caption>
-<thead><tr><th>リスク</th><th class="c">重大度</th><th>例</th></tr></thead>
+<caption>リスクは全 36 種。以下は抜粋（docs/how-it-works.md「Risk severities」）</caption>
+<thead><tr><th>リスク</th><th class="c">重大度</th><th>内容</th></tr></thead>
 <tbody>
-<tr><td>文字列のオフセット</td><td class="c">high</td><td><code>slice</code>、<code>indexOf</code>、<code>matchAll</code>、<code>d</code> フラグ：UTF-16 と UTF-8 の違い</td></tr>
-<tr><td>正規表現の構文</td><td class="c">high</td><td>先読み・後読み、後方参照、<code>y</code>：<code>regex</code> クレートにない</td></tr>
-<tr><td>動的な正規表現</td><td class="c">high</td><td><code>new RegExp(userPattern)</code></td></tr>
-<tr><td>動的なコード</td><td class="c">high</td><td><code>eval</code>、<code>new Function</code>、計算された <code>import()</code></td></tr>
-<tr><td>動的な型</td><td class="c">medium</td><td><code>any</code>、<code>'key' in value</code></td></tr>
-<tr><td>順序のあるコレクション</td><td class="c">medium</td><td><code>Map</code>、<code>Set</code>、<code>Object.keys</code> の挿入順</td></tr>
-<tr><td>async、ジェネレーター</td><td class="c">medium</td><td>Promise とジェネレーターの境界</td></tr>
-<tr><td>クラス継承、リフレクション</td><td class="c">medium</td><td><code>extends</code>、<code>Proxy</code>、<code>Reflect</code>、<code>Symbol</code></td></tr>
-<tr><td>コールバック型の API</td><td class="c">medium</td><td>関数型の引数：ブリッジの往復が増える</td></tr>
-<tr><td>例外、数値、JSON</td><td class="c">low</td><td><code>throw</code>、ビット演算、<code>JSON.stringify</code> の順序</td></tr>
+<tr><td>文字列のオフセット</td><td class="c">high</td><td>UTF-16 単位、文字、バイトで数える位置と、Rust の UTF-8 の違い</td></tr>
+<tr><td>正規表現</td><td class="c">high</td><td>先読み・後方参照など <code>regex</code> クレートにない機能、実行時に組み立てるパターン</td></tr>
+<tr><td>動的コード</td><td class="c">high</td><td><code>eval</code>、<code>new Function</code>、計算された <code>import()</code></td></tr>
+<tr><td>ハッシュの走査順</td><td class="c">high</td><td>Python の <code>set</code>、Java の <code>HashMap</code>、Go の <code>map</code> など</td></tr>
+<tr><td>Intl と日付の解析</td><td class="c">high</td><td><code>localeCompare</code>、<code>Date.parse</code>、ローカル時刻</td></tr>
+<tr><td>整数の幅と除算</td><td class="c">medium</td><td>オーバーフロー、負数の除算と剰余</td></tr>
+<tr><td>引数以外の状態</td><td class="c">medium</td><td>グローバル変数、環境変数。こうした export は <code>bridge</code> が元の言語に残す</td></tr>
+<tr><td>時刻と乱数</td><td class="c">low</td><td>固定できるのは TS/JS の napi と Python（<code>--pin-clock</code>）。ほかは手で比べる</td></tr>
 </tbody>
 </table>
 </div>
 <h3>bridge が元の言語に残すもの</h3>
-<p>ブリッジを越えられないエクスポートは理由つきで元の言語に残し、シャドウモジュールが元を再エクスポートします。TS では、関数を受け取る・返す関数、ジェネレーターとイテレーター、RegExp、<code>instanceof</code> の判定、ジェネリクス、型に関数を含む値（import・再エクスポート・<code>extends</code> をたどって判定）が対象です。<code>--keep "name: reason"</code> で追加できます。x18n の core では 55 エクスポートのうち 26 がこれに該当しました（DECISIONS.md の X1）。</p>
-<p>JSON で表せない <code>undefined</code>、NaN、Infinity、<code>-0</code>、孤立サロゲートは、<code>{"$undefined": true}</code> などのマーカーで運びます。構造化された値は通常、生成したバイナリワイヤーで渡し、JSON はワイヤーが扱えない形のときだけ使います。</p>
+<p>ブリッジを越えられないエクスポートは理由つきで元の言語に残し、シャドウモジュールが元を再エクスポートします。TS では、関数を受け取る・返す関数、ジェネレーターとイテレーター、<code>instanceof</code> の判定、ジェネリクス（データを入れるだけの型引数は <code>--as-json T</code> で橋渡し可）、型に関数を含む値が対象です。<code>--keep "name: reason"</code> で追加できます。引数を書き換える関数は <code>port.rs</code> で <code>&amp;mut</code>、標準出力に書く関数は <code>stdout: &amp;mut String</code> として受け取ります。</p>
 </section>
 
 <section id="limits" aria-labelledby="limits-title">
-<h2 class="sec-head" id="limits-title">08 — 検出できないこと</h2>
-<p>合格が意味するのは「記録されたすべてのケースで Rust が一致した」ことだけです。README は書き直しで問題になる箇所の多くが記録の外にあるとして、次を挙げています。</p>
+<h2 class="sec-head" id="limits-title">09 — 検出できないこと</h2>
+<p>合格が意味するのは、記録したケースと <code>gate</code> が実行した追加入力で Rust が一致したことだけです。証明ではありません。</p>
 <div class="ve-table-wrap wrap-first">
 <table>
-<caption>README「What it can't catch」より</caption>
+<caption>docs/how-it-works.md「What it can't catch」より</caption>
 <thead><tr><th>項目</th><th>内容と対策</th></tr></thead>
 <tbody>
-<tr><td>誰も記録しなかった入力</td><td>生成ケース、罠、元のテストスイート、<code>--inputs</code> が上限。本番のサンプルやバグ報告など実際の入力を足す</td></tr>
-<tr><td>その後変わった元のコード</td><td>指紋（<code>recorded-from.json</code>）で検出し、<code>gate</code> は再記録まで失敗する</td></tr>
-<tr><td>正規表現</td><td><code>regex</code> クレートは先読みと後方参照を持たず、コンパイルできるパターンでも非 ASCII の <code>\w</code>、<code>\b</code>、<code>\d</code>、大文字小文字の扱いが JS・Python・Java と違うことがある。<code>record</code> は正規表現を使うファイルに罠（トルコ語の ı、ケルビン記号、ゼロ幅接合子など）を足すが、実際のパターンを実際のテキストでも試す</td></tr>
-<tr><td>実行ごとに変わるもの</td><td>2 回の実行で違った値はワイルドカード、行の順序の違いは順不同で比較、行数の違いは <code>...</code>（何にでも一致）になる。ハッシュ順や並行処理の違いは移植で本当に変わりうるため、<code>record</code> が列挙する各項目を確認する</td></tr>
-<tr><td>浮動小数</td><td>数値の文字列化（<code>1e21</code>、<code>-0</code>、桁数）は言語ごとに違い、完全一致が必要。<code>--float-tolerance</code> が許すのは丸め誤差だけ</td></tr>
-<tr><td>出力に出ないもの</td><td>時間、メモリ、負荷時の並行性、stdout・stderr・終了コード・書いたファイル・HTTP 応答以外の副作用（ネットワーク呼び出し、DB、シグナル）は比較しない</td></tr>
-<tr><td>他のプラットフォーム</td><td>記録が示すのは記録したマシンでの振る舞い。型のサイズ・エンディアン・コンパイラに依存する C はターゲットで違いうるため、<code>analyze</code> はハードウェア寄りの C を C に残す</td></tr>
+<tr><td>誰も記録しなかった入力</td><td>生成ケース、罠、元のテストスイート、<code>--inputs</code> が上限。本番のサンプルやバグ報告の入力を足す</td></tr>
+<tr><td>不正をする移植</td><td>移植は照合ドライバーと同じプロセスで動く。抜け道の検査はサンドボックスではなく、<code>unsafe</code> や外部クレート経由の呼び出しは見逃しうる。切り替え前に依存と <code>src/</code> を読む</td></tr>
+<tr><td>ログと標準エラー</td><td>単位の照合では比べない。ログ出力だけが副作用の関数は移植され、<code>analyze</code> と <code>bridge</code> が名前を挙げる</td></tr>
+<tr><td>正規表現</td><td>コンパイルできるパターンでも、非 ASCII の <code>\w</code>、<code>\b</code>、<code>\d</code>、大文字小文字の扱いが違うことがある。実際のパターンを実際のテキストで fuzz する</td></tr>
+<tr><td>実行ごとに変わるもの</td><td>単位の <code>record</code> は 1 回しか実行しないため、時刻や乱数に依存する結果は固定するか引数にする。<code>app record</code> は 2 回実行し、違う値をワイルドカード、行順の違いを順不同、行数の違いを <code>...</code>（何にでも一致）にする。該当箇所はすべて確認する</td></tr>
+<tr><td>浮動小数</td><td>数値の文字列化は言語ごとに違う。<code>--float-tolerance</code> が許すのは丸め誤差だけ</td></tr>
+<tr><td>出力に出ないもの</td><td>時間、メモリ、負荷時の並行性は比べない。外部副作用は指定して記録した場合だけ比べる。サーバーが書いたファイルは <code>--db-dump</code> でしか比べられない。メッセージキューやシグナルは対象外</td></tr>
+<tr><td>他のプラットフォーム</td><td>記録が示すのは記録したマシンでの振る舞い。型のサイズやコンパイラに依存する C はターゲットで違いうる</td></tr>
 </tbody>
 </table>
 </div>
-<div class="ve-callout"><strong>対象外：</strong>APK、JAR、.exe などのバイナリしかないアプリは移植できません（ソースを解析して関数単位で記録するため）。Kotlin と Swift は未対応です。Electron アプリはメインプロセスのロジックを移し、レンダラーはそのまま残します。</div>
+<div class="ve-callout"><strong>対象外：</strong>APK、JAR、.exe などのバイナリしかないアプリは移植できません（ソースを読んで単位に分け、記録するため）。UI は移植の対象外で、Android では Activity や Compose の画面は Kotlin に残ります。</div>
 </section>
 
 <section id="install" aria-labelledby="install-title">
-<h2 class="sec-head" id="install-title">09 — 導入とエージェント連携</h2>
-<div class="ve-code-block"><pre><code>cargo install rust-anything   # crates.io から
-rust-anything setup           # Claude Code、Codex、Cursor、Gemini CLI に登録</code></pre></div>
-<p>Rust のツールチェーンがなければ、GitHub のリリースに macOS・Linux・Windows のビルド済みバイナリがあり、JavaScript のプロジェクトでは <code>npm install -g rust-anything</code> でも同じバイナリが入ります。Claude Code ではプラグインとしても入れられます（CLI は別途 <code>PATH</code> に必要）。</p>
-<div class="ve-code-block"><pre><code>/plugin install rust-anything --marketplace erkamyaman/rust-anything</code></pre></div>
+<h2 class="sec-head" id="install-title">10 — 導入とエージェント連携</h2>
+<p>信頼できるプロジェクトで、次を順に実行します。</p>
+<div class="ve-code-block"><pre><code>cargo install rust-anything
+rust-anything doctor      # 必要なツールの確認
+rust-anything analyze .   # モデルを使わず、コードも変更しない
+rust-anything setup --dry-run && rust-anything setup   # エージェントに登録</code></pre></div>
+<p>ほかに <code>npm install -g rust-anything</code>、Homebrew、Scoop、Nix、Debian パッケージ、GitHub Releases のビルド済みバイナリがあります。6.4.1 からは Alpine などの musl 向けバイナリもあります。Claude Code にはプラグインとしても入れられます（CLI は別途 <code>PATH</code> に必要）。</p>
+<div class="ve-code-block"><pre><code>claude plugin marketplace add erkamyaman/rust-anything
+claude plugin install rust-anything@rust-anything</code></pre></div>
 <div class="ve-table-wrap wrap-first">
 <table>
-<caption><code>rust-anything setup</code> が追加するもの（README「Works with」より）</caption>
-<thead><tr><th>エージェント</th><th>追加先</th></tr></thead>
+<caption>docs/install.md「Agents」より</caption>
+<thead><tr><th>経路</th><th>内容</th></tr></thead>
 <tbody>
-<tr><td>Claude Code</td><td>MCP サーバーを <code>~/.claude.json</code>、スキルを <code>~/.claude/skills/</code></td></tr>
-<tr><td>Codex</td><td>MCP サーバーを <code>~/.codex/config.toml</code>、スキルを <code>~/.codex/skills/</code></td></tr>
-<tr><td>Cursor</td><td>MCP サーバーを <code>~/.cursor/mcp.json</code></td></tr>
-<tr><td>Gemini CLI</td><td>MCP サーバーを <code>~/.gemini/settings.json</code></td></tr>
-<tr><td>その他の MCP クライアント</td><td><code>rust-anything mcp</code> を stdio サーバーとして手で追加</td></tr>
+<tr><td><code>rust-anything setup</code></td><td>Claude Code、Codex、Cursor、Gemini CLI、OpenCode に MCP サーバーを登録し、Gemini 以外にはスキルもコピー。変更前のファイルは <code>.rust-anything.bak</code> に保存し、<code>setup --remove</code> で項目だけ外せる</td></tr>
+<tr><td>スキルだけ</td><td><code>npx skills add erkamyaman/rust-anything</code></td></tr>
+<tr><td>MCP を手で追加</td><td><code>rust-anything mcp</code> を stdio サーバーとして登録</td></tr>
+<tr><td>GitHub Actions</td><td><code>erkamyaman/rust-anything@main</code> が各クレートに <code>gate</code> を実行。<code>base</code> を渡すと、記録の削除、許容差の拡大、テストの減少など、合格を楽にする変更を承認なしに通さない</td></tr>
 </tbody>
 </table>
 </div>
-<p><code>setup</code> は既存ファイルを変える前に <code>&lt;file&gt;.rust-anything.bak</code> を残し、他の設定とキーの順序を保ち、パースできないファイルは書き換えません。再実行しても安全で、<code>setup --remove</code> で rust-anything の項目だけを外せます。</p>
-<p>MCP ツールは <code>profile</code>、<code>analyze</code>、<code>bridge</code>、<code>refresh</code>、<code>record</code>、<code>build</code>、<code>diff</code>、<code>bench</code>、<code>shadow</code>、<code>gate</code> と、アプリ全体用の <code>app_record</code>、<code>app_replay</code>、<code>app_front_door</code>、<code>app_wire</code>、<code>app_lift</code> です。スキルはエージェントに、計画（<code>analyze</code>）を示した後は利用者が計画と最初の単位を承認するまで止まるよう指示しています。</p>
+<p>GitHub Actions の <code>base</code> による検査は、ワークフローファイル自体を書き換えられるブランチでは無効化できます。<code>.github/</code> をコードオーナーのレビュー対象にする必要があります。</p>
 <h3>実行に必要なもの</h3>
-<p><code>record</code>、<code>diff</code>、<code>bench</code> は元のコードをその実行環境で動かすため、Node 22.6 以上（<code>.ts</code> を直接実行）、Python 3.9 以上（Python と C）、Go 1.21 以上、Ruby 3 以上、JDK 17 以上が必要です。Node の <code>profile</code> は Node 24 以上、C には C コンパイラー、wasm のブリッジには <code>wasm32-unknown-unknown</code> ターゲットと、クレートと同じバージョンの <code>wasm-bindgen-cli</code> が要ります。Cargo.toml の <code>rust-version</code> は 1.97 です。</p>
+<p><code>record</code>、<code>diff</code>、<code>bench</code> は元のコードをその実行環境で動かします。Node 22.6 以上、Python 3.9 以上（Python と C）、Go 1.22 以上、Ruby 3 以上、JDK 17 以上、<code>kotlinc</code>、PHP 8 以上と FFI 拡張、.NET SDK、PowerShell 7.4 以上、Swift 5.9 以上のうち、対象言語のものが必要です。C には C コンパイラー、wasm には <code>wasm32-unknown-unknown</code> ターゲットと対応する版の <code>wasm-bindgen-cli</code> が要ります。Cargo.toml の <code>rust-version</code> は 1.97 です。C の単位の記録と照合は Linux か macOS（Windows では WSL）のみです。</p>
 </section>
 
 <section id="cautions" aria-labelledby="cautions-title">
-<h2 class="sec-head" id="cautions-title">10 — 注意点</h2>
+<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
+<h3>古い版には脆弱性がある</h3>
+<p>6.4.0 は、他人が作ったリポジトリに対して実行すると、プロジェクト外のフォルダーの削除や変更、クラッシュ、生成ファイルへのコード混入が起こりうる問題を修正しました。6.4.1 は 6.4.0 で入ったクラッシュを修正しています。他人のリポジトリには 6.4.1 以降を使います。</p>
+<h3>記録は元のコードを実際に実行する</h3>
+<p>コピーで作業し、サーバーはテスト用データベースに向けます。<code>record --sandbox</code> と <code>app record --sandbox</code> は、ネットワークを遮断し、リポジトリを読み取り専用にして実行します（macOS は sandbox-exec、Linux は bubblewrap）。ただし macOS では、サーバー（<code>--http</code>）と <code>--effects</code> の記録でループバックが開いたままになり、ローカルの DB やサービスに接続できます。リポジトリ外への書き込みも止めず、メモリ上限もありません。Linux では <code>--sandbox</code> を <code>--http</code>・<code>--effects</code> と併用できません。Linux の経路は README では未実行ですが、docs/STATUS.md ではテスト済み（Tested）です。記録はコミットする前提のファイルなので、入力に個人情報や秘密値がないか確認します。</p>
 <h3>速くなるとは限らない</h3>
-<p>README の FAQ は「Rust が常に速いか」に No と答えています。x18n の core は全関数が正しく移せたうえで、JS から呼ぶと遅くなりました。<code>bench</code> は <code>gate</code> とは別のステップで、出荷前に測る前提です（DECISIONS.md の X5）。速度目的なら <code>profile</code> から始め、バッチで移せるループがあるかを先に確かめます。</p>
-<h3>合格は記録の範囲での一致</h3>
-<p>08 節のとおり、生成ケースと罠は実際の入力の代わりになりません。正規表現、浮動小数、ハッシュ順、外部への副作用を含むコードでは、本番の入力を <code>--inputs</code> で足し、<code>shadow</code> で本番トラフィックでも比べてから切り替えます。<code>shadow</code> は同期的な結果だけを比べ、引数を書き換える関数では 2 つ目の実装が書き換え後の入力で動く、という制限も DECISIONS.md に書かれています。</p>
-<h3>言語ごとの制限</h3>
-<ul>
-<li>C：スカラーと <code>const char *</code> の API だけがブリッジを越える。出力バッファや状態構造体、マクロで定義された関数は C に残る。</li>
-<li>Go：メソッド、ジェネリクス、可変長引数、ポインター、インターフェイス、チャネルは Go に残る。</li>
-<li>Ruby：モジュール関数のみ。クラスとブロックを取るメソッドは Ruby に残る。</li>
-<li>Java：公開クラスの <code>public static</code> メソッドのみ。<code>record</code> は <code>javac</code> だけでコンパイルするため、Maven の依存が必要なコードはまだ記録できない。</li>
-<li>PHP と C# はプレビューで、単位を Rust に移すブリッジはまだない。</li>
-</ul>
+<p>速度が目的なら <code>worth-it</code> と <code>profile</code> から始め、移植後は <code>bench</code> で呼び出し側から測ります。<code>bench</code> は <code>gate</code> とは別のステップです（<code>gate-settings.json</code> で予算を設定した場合のみ、直近の計測値を検査します）。</p>
+<h3>合格は試した範囲での一致</h3>
+<p>09 節のとおりです。TS/JS の napi と Python の PyO3 以外では held-out 検査がなく、記録したケースだけで判定します。本番の入力を <code>--inputs</code> で足し、対応言語では <code>shadow</code> で本番でも比べてから切り替えます。ただし <code>shadow</code> を実コードで確認しているのは TS/JS だけで、Python、C、Go、Ruby、Java、Kotlin はテスト用コードでの確認です。</p>
 <h3>その他</h3>
 <ul>
-<li>プロジェクトは新しく、最初のコミットは 2026-11-16、v1.5.1 は 2026-11-18 のリリースです。CHANGELOG の Unreleased にも変更が続いており、本ページの Fuse.js の結果は未リリースの 1.6 で取られたものです。</li>
-<li>rust-anything はローカルで動き、コードを外部に送りません。ただし Rust を書くエージェントは、そのモデル提供元のポリシーのもとでコードを送ります。</li>
-<li><code>gate</code> は移植のコード量を元の 3 倍（＋50 行）までに制限します。超える場合はクレートで済む処理を手書きしているか、ケースを個別に処理している可能性が高い、とされています。</li>
+<li>変化が速いプロジェクトです。1.0.0 が 2026-11-16、6.4.1 が 2026-12-27 で、約 6 週間でメジャー版が 6 まで上がっています。版を固定して使い、更新時は CHANGELOG を確認します。</li>
+<li>スキルをエージェントに使わせた場合の効果は、docs/STATUS.md で未計測とされています。</li>
+<li>CLI はコードを外部に送りませんが、Rust を書くエージェントは、そのモデル提供元のポリシーのもとでコードを送ります。</li>
+<li>別料金の Rust Anything Pro はホスト型サービスで、ライセンスキーと検索の引数（パッケージ名や検索語など）を送ります。Mac アプリの Rustify は別リポジトリです。</li>
 <li>Rust プロジェクトや Rust Foundation とは無関係の独立したプロジェクトです。</li>
 </ul>
 </section>
 
 <section id="sources" aria-labelledby="sources-title">
-<h2 class="sec-head" id="sources-title">11 — 公式資料と確認したソース</h2>
+<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
 <ul>
-<li><a href="https://github.com/erkamyaman/rust-anything">erkamyaman/rust-anything</a> — README.md、DECISIONS.md、CHANGELOG.md、Cargo.toml、<code>src/mcp.rs</code></li>
-<li><a href="https://github.com/erkamyaman/rust-anything/blob/main/skills/rust-anything/SKILL.md">skills/rust-anything/SKILL.md</a> と whole-app.md — エージェント向けの手順</li>
-<li><a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/real-world.md">docs/real-world.md</a>、docs/real-world-languages.md、<a href="https://github.com/erkamyaman/rust-anything/blob/main/demo/x18n-core/README.md">demo/x18n-core/README.md</a> — 実コードでの移植記録</li>
-<li><a href="https://crates.io/crates/rust-anything">crates.io</a> · <a href="https://www.npmjs.com/package/rust-anything">npm</a> · <a href="https://github.com/erkamyaman/rust-anything/releases">GitHub Releases</a></li>
+<li><a href="https://github.com/erkamyaman/rust-anything">erkamyaman/rust-anything</a> — README.md、CHANGELOG.md、Cargo.toml、<code>src/mcp.rs</code></li>
+<li><a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/how-it-works.md">docs/how-it-works.md</a>、<a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/whole-apps.md">docs/whole-apps.md</a>、<a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/languages.md">docs/languages.md</a>、<a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/install.md">docs/install.md</a>、docs/privacy.md</li>
+<li><a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/STATUS.md">docs/STATUS.md</a>（2026-12-21 更新）— 機能と言語ごとの確認状況</li>
+<li><a href="https://github.com/erkamyaman/rust-anything/blob/main/docs/real-world.md">docs/real-world.md</a>、docs/case-studies.md — 移植の記録</li>
+<li><a href="https://rustanything.ai/">rustanything.ai</a> · <a href="https://crates.io/crates/rust-anything">crates.io</a> · <a href="https://www.npmjs.com/package/rust-anything">npm</a> · <a href="https://github.com/erkamyaman/rust-anything/releases">GitHub Releases</a></li>
 </ul>
-<p class="source-note">確認日: 2026-11-18 · ソース: <a href="https://github.com/erkamyaman/rust-anything/tree/a8275628fbc365af15bde2c713cf2ca49161a901">a827562</a>（2026-11-18、Cargo.toml のバージョン 1.5.1）。原文は英語で、本ページの引用・要約は日本語訳です。動作は実行して確認しておらず、速度の数値はすべてリポジトリの記載にもとづきます。</p>
+<p class="source-note">確認日: 2026-12-27 · ソース: <a href="https://github.com/erkamyaman/rust-anything/tree/74abd121e58e00079c569653574eeb024c1bb345">74abd12</a>（2026-12-27、Cargo.toml のバージョン 6.4.1。6.4.1 リリース後のコミットを含む）。原文は英語で、本ページの引用・要約は日本語訳です。動作は実行して確認しておらず、件数と速度の数値はすべてリポジトリの記載にもとづきます。</p>
 </section>
 </main>
 </div>
