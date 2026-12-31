@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wet Pixels — AI エージェントでドット絵を作り、Godot で照明と天候を付ける Python ツール兼スキル</title>
+  <meta name="description" content="DeadInternetStudios/wet-pixels の /pixel スキル、スプライトシート出力、Godot 4.8 の照明と天候、ピクセル単位の修正、ゲームへの組み込み、導入手順と使う前の確認点を解説します。">
+  <!-- Unfurl: Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Wet Pixels — AI エージェントでドット絵を作り、Godot で照明と天候を付ける Python ツール兼スキル">
+  <meta property="og:description" content="DeadInternetStudios/wet-pixels の /pixel スキル、スプライトシート出力、Godot 4.8 の照明と天候、ピクセル単位の修正、ゲームへの組み込み、導入手順と使う前の確認点を解説します。">
+  <meta property="og:url" content="https://tadano-go.github.io/docs-site/docs/wet-pixels.html">
+  <!-- Unfurl: Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Wet Pixels — AI エージェントでドット絵を作り、Godot で照明と天候を付ける Python ツール兼スキル">
+  <meta name="twitter:description" content="DeadInternetStudios/wet-pixels の /pixel スキル、スプライトシート出力、Godot 4.8 の照明と天候、ピクセル単位の修正、ゲームへの組み込み、導入手順と使う前の確認点を解説します。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Fragment+Mono&family=Pixelify+Sans:wght@600&display=swap" rel="stylesheet">
+  <style>
+    /* ============ THEME (Spell UI tokens + fonts) ============ */
+    :root {
+      --radius: 0.625rem;
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --background: oklch(1 0 0);
+      --foreground: oklch(0.145 0 0);
+      --card: oklch(1 0 0);
+      --card-foreground: oklch(0.145 0 0);
+      --popover: oklch(1 0 0);
+      --popover-foreground: oklch(0.145 0 0);
+      --primary: oklch(0.205 0 0);
+      --primary-foreground: oklch(0.985 0 0);
+      --secondary: oklch(0.97 0 0);
+      --secondary-foreground: oklch(0.205 0 0);
+      --muted: oklch(0.97 0 0);
+      --muted-foreground: oklch(0.556 0 0);
+      --accent: oklch(0.97 0 0);
+      --accent-foreground: oklch(0.205 0 0);
+      --destructive: oklch(0.577 0.245 27.325);
+      --border: oklch(0.922 0 0);
+      --input: oklch(0.922 0 0);
+      --ring: oklch(0.708 0 0);
+      --chart-1: oklch(0.50 0.11 205);
+      --chart-2: oklch(0.52 0.12 62);
+      --chart-3: oklch(0.38 0.09 215);
+      --chart-4: oklch(0.828 0.189 84.429);
+      --chart-5: oklch(0.769 0.188 70.08);
+      --code-bg: var(--muted);
+      --code-text: #032f62;
+      --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
+      --font-mono: 'Fragment Mono', 'SF Mono', Consolas, monospace;
+      --font-pixel: 'Pixelify Sans', 'Fragment Mono', monospace;
+      --bg: var(--background);
+      --surface: var(--card);
+      --surface2: var(--muted);
+      --text: var(--foreground);
+      --text-dim: var(--muted-foreground);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: oklch(0.1149 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --secondary: oklch(22.213% 0.00003 271.152);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.556 0 0);
+        --chart-1: oklch(0.80 0.11 200);
+        --chart-2: oklch(0.80 0.13 75);
+        --chart-3: oklch(0.90 0.07 200);
+        --chart-4: oklch(0.627 0.265 303.9);
+        --chart-5: oklch(0.645 0.246 16.439);
+        --code-bg: #0f0f0f;
+        --code-text: #9ecbff;
+        --bg: var(--background);
+        --surface: var(--card);
+        --surface2: var(--muted);
+        --text: var(--foreground);
+        --text-dim: var(--muted-foreground);
+      }
+    }
+
+    /* ============ Spell UI static ============ */
+    .ve-card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+    .ve-card--elevated { background: var(--accent); color: var(--accent-foreground); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); }
+    .ve-card--recessed { background: var(--muted); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04); }
+    .ve-card--hero {
+      background: color-mix(in oklch, var(--card) 92%, var(--chart-1) 8%);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-color: color-mix(in oklch, var(--border) 60%, var(--chart-1) 40%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .ve-card--hero {
+        background: color-mix(in oklch, var(--card) 90%, var(--chart-1) 10%);
+        border-color: color-mix(in oklch, var(--border) 70%, var(--chart-1) 30%);
+      }
+    }
+    .ve-section-label { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 600; line-height: 1; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; }
+    .ve-section-label .ve-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--chart-1); }
+    .ve-code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); max-height: 24rem; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .ve-code-block pre { margin: 0; overflow-x: auto; overflow-y: auto; padding: 0.75rem 1rem; flex: 1; min-height: 0; }
+    .ve-code-block code { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--code-text); white-space: pre-wrap; }
+    .ve-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ve-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.55; }
+    .ve-table-wrap th { background: var(--muted); font-weight: 600; text-align: left; padding: 0.875rem 1rem; border-bottom: 2px solid var(--ring); }
+    .ve-table-wrap td { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .ve-table-wrap tbody tr:hover { background: var(--border); }
+    .ve-kpi-card { background: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.125rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+    .ve-kpi-card__value { font-variant-numeric: tabular-nums; font-size: 2rem; line-height: 1.1; font-family: var(--font-mono); }
+    .ve-kpi-card__label { font-size: 0.625rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-foreground); margin-top: 0.375rem; }
+    .ve-callout { background: var(--muted); border: 1px solid var(--border); border-left: 3px solid var(--chart-1); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; padding: 0.875rem 1.125rem; font-size: 0.8125rem; line-height: 1.6; color: var(--muted-foreground); margin: 1rem 0; }
+    .ve-callout strong { color: var(--foreground); font-weight: 600; }
+    .ve-callout code { font-family: var(--font-mono); font-size: 0.6875rem; background: color-mix(in oklch, var(--chart-1) 12%, transparent); color: var(--chart-1); padding: 1px 5px; border-radius: var(--radius-sm); }
+    .ve-callout--ice { border-left-color: var(--chart-2); }
+    .ve-callout--ice code { color: var(--chart-2); background: color-mix(in oklch, var(--chart-2) 12%, transparent); }
+
+    /* ============ Reset + base ============ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 30% 0%, oklch(0.50 0.11 205 / 0.07) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      padding: 40px;
+      min-height: 100vh;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-image: radial-gradient(ellipse at 30% 0%, oklch(0.80 0.11 200 / 0.07) 0%, transparent 50%); }
+    }
+
+    /* ============ Wrap + TOC ============ */
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 200px 1fr; gap: 0 48px; }
+    .main { min-width: 0; max-width: 72rem; }
+    .toc {
+      position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1;
+      max-height: calc(100dvh - 48px); overflow-y: auto;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .toc-title { font-family: var(--font-mono); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .toc a { display: block; font-size: 11px; color: var(--text-dim); text-decoration: none; padding: 4px 8px; border-radius: 5px; border-left: 2px solid transparent; transition: all 0.15s; line-height: 1.4; margin-bottom: 1px; }
+    .toc a:hover { color: var(--text); background: var(--surface2); }
+    .toc a.active { color: var(--text); border-left-color: var(--chart-1); }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 0; }
+      body { padding: 24px; }
+      .toc {
+        position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; align-items: center; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 0;
+        margin: 0 -24px; padding-left: 24px; padding-right: 24px; grid-row: auto;
+      }
+      .toc::-webkit-scrollbar { display: none; }
+      .toc-title { display: none; }
+      .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; padding: 6px 10px; font-size: 10px; }
+      .toc a.active { border-left: none; border-bottom-color: var(--chart-1); background: var(--surface); }
+      .main { padding-top: 20px; }
+      .sec-head { scroll-margin-top: 52px; }
+    }
+
+    /* ============ Typography ============ */
+    h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 0.5rem; text-wrap: balance; line-height: 1.3; }
+    .subtitle { color: var(--text-dim); font-size: 0.875rem; margin-bottom: 2rem; font-family: var(--font-mono); }
+    .sec-head { font-size: 1.125rem; font-weight: 600; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    section:first-of-type > .sec-head { margin-top: 0; }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.75rem; }
+    p { font-size: 0.9375rem; line-height: 1.7; margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.4rem; line-height: 1.65; font-size: 0.9375rem; }
+    a { color: var(--chart-1); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--chart-3); }
+    a:focus-visible { outline: 2px solid var(--chart-1); outline-offset: 4px; }
+    .ve-code-block { margin: 1rem 0; }
+    code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+    .ve-code-block pre code { display: block; background: transparent; padding: 0; border-radius: 0; color: var(--code-text); overflow-wrap: anywhere; tab-size: 2; }
+    .ve-table-wrap { overflow-x: auto; }
+    .ve-table-wrap table { min-width: 560px; }
+
+    .hero-name { font-family: var(--font-pixel); font-size: clamp(2.75rem, 8vw, 4.5rem); line-height: 1; color: var(--chart-1); margin-bottom: 1rem; letter-spacing: 0.01em; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1rem 0 1.25rem; }
+    .kpi-row .ve-kpi-card { min-width: 0; }
+    @media (max-width: 640px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+
+    /* Pipeline diagram */
+    .pipeline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.8125rem; margin: 0.75rem 0 1rem; }
+    .pipeline .step { background: var(--muted); padding: 0.35rem 0.6rem; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.75rem; }
+    .pipeline .arrow { color: var(--text-dim); }
+
+    /* Architecture nodes */
+    .arch { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: 1rem 0; align-items: stretch; }
+    .arch .node { background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem; font-size: .8125rem; line-height: 1.5; }
+    .arch .node strong { display: block; font-family: var(--font-mono); font-size: .75rem; color: var(--chart-1); margin-bottom: .25rem; }
+    .arch .node.ice strong { color: var(--chart-2); }
+    .arch .link { font-family: var(--font-mono); font-size: .6875rem; color: var(--text-dim); grid-column: 1 / -1; }
+    @media (max-width: 640px) { .arch { grid-template-columns: 1fr 1fr; } }
+
+    /* Two-column comparison cards */
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+    .pair article { border-top: 3px solid var(--chart-1); }
+    .pair article.ice { border-top-color: var(--chart-2); }
+    .pair h3 { margin-top: .5rem; }
+    @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+
+    /* Step flow */
+    .flow-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1rem 0; }
+    .flow-grid article { border-top: 3px solid var(--chart-1); }
+    .flow-grid h3 { margin-top: .5rem; font-size: 1rem; }
+    .step-number { font-family: var(--font-mono); color: var(--chart-1); font-weight: 600; }
+    @media (max-width: 640px) { .flow-grid { grid-template-columns: 1fr; } }
+
+    /* Timeline of an act */
+    .timeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin: 1rem 0; }
+    .timeline .beat { background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-md); padding: .65rem .75rem; font-size: .8125rem; line-height: 1.5; }
+    .timeline .beat .t { font-family: var(--font-mono); font-size: .6875rem; color: var(--chart-2); display: block; margin-bottom: .2rem; }
+    .timeline .beat.hit { border-color: color-mix(in oklch, var(--border) 40%, var(--chart-1) 60%); }
+    .timeline .beat.hit .t { color: var(--chart-1); }
+    @media (max-width: 760px) { .timeline { grid-template-columns: 1fr 1fr; } }
+
+    .source-note { margin-top: 2rem; color: var(--text-dim); font-size: .8rem; line-height: 1.6; }
+    .badge { display: inline-block; font-family: var(--font-mono); font-size: .6875rem; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--muted); white-space: nowrap; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .ve-card { animation: fadeUp 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 0.05s); }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" id="toc" aria-label="目次">
+    <div class="toc-title">Wet Pixels</div>
+    <a href="#overview">概要</a><a href="#caution">使う前の確認点</a><a href="#skill">エージェントから使う</a><a href="#export">スプライトの書き出し</a><a href="#light">照明と天候</a><a href="#fix">ピクセル単位の追跡と修正</a><a href="#game">ゲームへの組み込み</a><a href="#install">導入</a><a href="#links">参考資料</a>
+  </nav>
+  <main class="main">
+    <a href="../index.html">資料一覧へ</a>
+    <header style="margin-top:2rem">
+      <div class="hero-name">Wet Pixels</div>
+      <h1>Wet Pixels — AI エージェントでドット絵を作り、Godot で照明と天候を付ける Python ツール兼スキル</h1>
+      <p class="subtitle">DeadInternetStudios/wet-pixels / v0.2.0-alpha.1（43d4108、2026-12-30）/ MIT</p>
+    </header>
+
+    <section aria-labelledby="overview">
+      <h2 id="overview" class="sec-head">1 — 概要</h2>
+<div class="ve-card ve-card--hero">
+<span class="ve-section-label"><span class="ve-dot"></span> Pixel art toolkit</span>
+<p>Wet Pixels は、ドット絵の作成・確認・アニメーション・書き出しを行う Python プログラムと、それを Claude Code や Codex から使うエージェントスキル <code>pixel</code> のセットです。画像生成モデルや動画生成モデルは使いません。スキルは、エージェントにピクセル単位で描かせ、描画結果を画像として見て次の修正を決めるよう指示しています。</p>
+<p>スプライトシートの書き出しまでは Python と Pillow だけで動きます。照明・影・反射・天候の描画には Godot 4.8 stable を使います。</p>
+</div>
+<div class="kpi-row">
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">0.2.0</div><div class="ve-kpi-card__label">alpha.1（プレリリース）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">3.10+</div><div class="ve-kpi-card__label">Python</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">4.8</div><div class="ve-kpi-card__label">Godot（照明を使う場合）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">MIT</div><div class="ve-kpi-card__label">ソフトウェアと文書</div></div>
+</div>
+<div class="pair">
+<article class="ve-card"><span class="ve-section-label"><span class="ve-dot"></span> Godot が不要</span><h3>描く・調べる・書き出す</h3><p>PNG シート、ZIP パック、OpenRaster、Aseprite のタイミング情報を読み込み、レイヤー付きの編集用データにします。PNG のシートとフレーム情報の JSON を書き出すので、他のゲームエンジンでも使えます。</p></article>
+<article class="ve-card ice"><span class="ve-section-label"><span class="ve-dot"></span> Godot が必要</span><h3>照らす・動かす・組み込む</h3><p>2D のドット絵を 3D の面に置き、時刻・ランプ・雨・雪を反映して描画します。静止画、GIF・APNG・WebP、Chrome で開く単一 HTML を出力します。Godot プロジェクトの生成は Godot が無くても可能で、開いて描画するときに必要です。</p></article>
+</div>
+    </section>
+
+    <section aria-labelledby="caution">
+      <h2 id="caution" class="sec-head">2 — 使う前の確認点</h2>
+<div class="ve-callout"><strong>重要: README のデモ映像は、公開リポジトリから再現できません。</strong> Moon Gate などの映像と静止画は作者のスタジオで制作したもので、そのプロジェクトと元の絵はリリースに含まれていません（<code>NOTICE.md</code>）。Moon Gate は台本どおりの戦闘とカメラ移動を使った解説用の映像で、通常のステージはカメラが固定です。品質は、同梱の例か自分の素材で確かめてください。</div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>項目</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><strong>公開直後の alpha</strong></td><td>GitHub リポジトリの作成日は 2026-12-30（UTC）で、このページの作成時点の履歴は 2 コミットです。API やプランの形式が変わる可能性を前提にしてください。</td></tr>
+<tr><td><strong>ライセンスの範囲</strong></td><td>MIT はソフトウェアと文書が対象です。映像、静止画、プレビュー用アニメーション、ブランド素材は対象外で、ゲームなどで再利用するには作者の許可が必要です。</td></tr>
+<tr><td><strong>素材の権利</strong></td><td>素材パックの利用条件は作者ごとに異なり、ツールは強制しません。書き出したシートや HTML には、使ったピクセルがそのまま入ります。</td></tr>
+<tr><td><strong>Godot はコードを実行する</strong></td><td>プロジェクトの import やキャプチャは、そのプロジェクトのコードを実行する場合があります。保存先を分けても隔離にはなりません。信頼できるプロジェクトと実行ファイルだけを使ってください。</td></tr>
+<tr><td><strong>エージェントの権限</strong></td><td>Wet Pixels にはホスト型サービスもテレメトリもありません。ただし、スキルを動かすエージェントのファイル権限とデータの扱いは別です。非公開の素材を渡す前に確認してください。</td></tr>
+<tr><td><strong>実験的な機能</strong></td><td>ramp light（指定した色の段階に沿って画素の色を変える照明。通常のランプ照明とは別）、深度ランク、突風、定間隔の水滴は実験扱いです。実寸で目視確認してください。</td></tr>
+<tr><td><strong>アクセシビリティ</strong></td><td>対話ステージは、視差効果を減らす OS 設定に応じて自動停止しません。ランプの移動と掃く操作はポインター操作が必要です。WCAG の監査は行われていません。</td></tr>
+</tbody>
+</table></div>
+    </section>
+
+    <section aria-labelledby="skill">
+      <h2 id="skill" class="sec-head">3 — エージェントから使う</h2>
+<p>README は、リポジトリのページをエージェントに渡して、次のように依頼する導入方法を案内しています。</p>
+<div class="ve-code-block"><pre><code>Install the Wet Pixels skill in this project.
+Follow the setup instructions in docs/install.md and run the health check.</code></pre></div>
+<p>導入後は、Claude Code では <code>/pixel</code>、Codex では <code>$pixel</code> に続けて依頼を書きます。何もないフォルダでも、同梱のゴースト画像で試せます。</p>
+<div class="ve-code-block"><pre><code>/pixel Show the ghost at 3×.
+Export its sprite sheet.
+Include the frame data.</code></pre></div>
+<h3>素材パックから遊べるステージを作る順序</h3>
+<p>スキルがエージェントに指示する手順です。書き出しだけの依頼は、Godot を使わずに次の章の手順で進めます。</p>
+<div class="flow-grid">
+<article class="ve-card" style="--i:0"><span class="step-number">01</span><h3>素材を調べる</h3><p><code>catalog</code> でフォルダや ZIP の中身と利用条件を確認します。同梱のスクリプトやプロジェクトは実行しません。</p></article>
+<article class="ve-card" style="--i:1"><span class="step-number">02</span><h3>絵を選ぶ</h3><p>ゲーム内のサイズで PNG を見て、遠近、明暗の幅、占有する高さ、タイミングを比べます。</p></article>
+<article class="ve-card" style="--i:2"><span class="step-number">03</span><h3>プランを保存する</h3><p><code>plan</code> で配置、素材、ランプ、天候を JSON にします。</p></article>
+<article class="ve-card" style="--i:3"><span class="step-number">04</span><h3>足元を合わせる</h3><p>接地、最大の伸び、空中、着地のポーズを確認し、基準点（pivot）を決めます。</p></article>
+<article class="ve-card" style="--i:4"><span class="step-number">05</span><h3>光と動きを確認する</h3><p>影や反射の表示を切り替え、通常速度と整数倍の拡大で見ます。静止画だけで動きの品質は判断しません。</p></article>
+<article class="ve-card" style="--i:5"><span class="step-number">06</span><h3>引き渡す</h3><p>新規プロジェクトを出力するか、<code>--dry-run</code> で確認してから既存ゲームへ同期します。</p></article>
+</div>
+<div class="ve-callout ve-callout--ice"><strong>推奨モデル:</strong> README は Astra 6.3、Opus 5.6、Sonnet 5.6 を挙げています。これは作者の推奨で、比較データは示されていません。</div>
+    </section>
+
+    <section aria-labelledby="export">
+      <h2 id="export" class="sec-head">4 — スプライトの書き出し</h2>
+<p>ソースのフォルダで実行する、Godot を使わない最小の手順です（macOS / Linux）。</p>
+<div class="ve-code-block"><pre><code>python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+pixel doctor
+
+pixel import skills/pixel/scripts/wet_pixels/screen/ghost.png --clip ghost -o build/ghost
+pixel proof build/ghost --scale 3 -o build/proof.png
+pixel export build/ghost --no-godot -o build/sheets</code></pre></div>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>出力</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>build/ghost</code></td><td>編集できるレイヤー付きの描画データ</td></tr>
+<tr><td><code>build/proof.png</code></td><td>3 倍に拡大した確認用の画像</td></tr>
+<tr><td><code>build/sheets/ghost.png</code></td><td>実寸のスプライトシート</td></tr>
+<tr><td><code>build/sheets/actor.json</code></td><td>各フレームの矩形、表示時間（ms）、基準点</td></tr>
+</tbody>
+</table></div>
+<p>出力先には、まだ存在しないパスを指定します。<code>pixel</code> という名前のコマンドが他にある場合は、同じプログラムを <code>wet-pixels</code> で呼び出せます。Python からは次のように読めます。</p>
+<div class="ve-code-block"><pre><code>from wet_pixels import Drawing
+
+ghost = Drawing.load("build/ghost")
+print(ghost.size, ghost.pivot)
+ghost.flatten(0).save("build/frame.png")</code></pre></div>
+<p>素材パックを使う場合は、<code>catalog</code> で ID を調べ、<code>plan</code> に渡します。同名の <code>.ase</code> / <code>.aseprite</code> があれば、フレームの寸法と表示時間を読み取ります。画素の色は PNG を使います。無い場合は <code>--cell W H --ms N</code> で指定します。</p>
+    </section>
+
+    <section aria-labelledby="light">
+      <h2 id="light" class="sec-head">5 — 照明と天候</h2>
+<p>ステージは、1 つの JSON プランに床、足場、スプライト、素材、ランプ、天候をまとめて記述します。カメラは平行投影で固定です。次のコマンドは、前章と同じフォルダと仮想環境で実行します。<code>build/ghost</code> は前章の出力です。<code>live</code> には Godot 4.8 が必要です。</p>
+<div class="ve-code-block"><pre><code>pixel plan build/ghost --cycle --interaction --size 160 96 -o build/lights.json
+pixel live build/lights.json --at 5600 --view lit</code></pre></div>
+<p><code>live</code> はプランの保存を検知して読み直し、ビルドに失敗した場合は直前の画面を残します。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>設定</th><th>指定できること</th></tr></thead>
+<tbody>
+<tr><td><code>material</code> / <code>inks</code></td><td>cloth、skin、wood、stone、metal、glass、light、matte。色ごとの指定もできます。法線マップと応答マップで上書きできます。</td></tr>
+<tr><td><code>lights</code></td><td>最大 8 灯。色、高さ、範囲、強さ、周回軌道。スプライト上のソケットに取り付けると、手に持ったランタンのように追従します。</td></tr>
+<tr><td><code>keys</code></td><td>時刻、雨、雪、路面の濡れ、積雪、霧、風を時間軸で補間します。</td></tr>
+<tr><td><code>environment</code></td><td>太陽光と天空光の強さ、屋根の下の遮蔽、拡散反射の回数（1 または 2）。2 は大きなステージで負荷が増えます。</td></tr>
+</tbody>
+</table></div>
+<h3>主な操作</h3>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>キー・操作</th><th>動作</th></tr></thead>
+<tbody>
+<tr><td>ランプをドラッグ</td><td>位置を変える（対象は固定されていないランプ）</td></tr>
+<tr><td>Shift+クリック / Shift+ドラッグ</td><td>地面に足跡を付ける / 掃く</td></tr>
+<tr><td><code>D</code> / <code>N</code> / <code>[</code></td><td>正午 / 深夜 / 1 時間単位の移動（<code>]</code> も同様）</td></tr>
+<tr><td><code>R</code> / <code>S</code> / <code>C</code></td><td>雨 / 雪 / 晴れ。ライブエディタでは <code>R</code> が再ビルドです</td></tr>
+<tr><td><code>B</code> / <code>W</code></td><td>風の切り替え / 乾いた布との比較</td></tr>
+<tr><td><code>Space</code> / <code>0</code></td><td>一時停止 / シーンと路面の状態をリセット</td></tr>
+</tbody>
+</table></div>
+<p><code>--view</code> には <code>lit</code>、<code>paint</code>、<code>normals</code>、<code>shadow</code>、<code>bounce</code>、<code>reflection</code>、<code>weather</code>、<code>depth</code> などを指定でき、同じ時刻の各パスを比較できます。</p>
+<div class="ve-callout ve-callout--ice"><strong>限界:</strong> 間接光はサンプリングによる近似で、ごく小さい面や細い遮蔽物は抜ける場合があります。素材の絵に描き込まれた影は残るため、ランプを消し切る表現には平坦な塗りを使います。</div>
+    </section>
+
+    <section aria-labelledby="fix">
+      <h2 id="fix" class="sec-head">6 — ピクセル単位の追跡と修正</h2>
+<p>合成（<code>compose</code>）で組み立てるアクターは、画素と元のレイヤーの対応を保持します。揺れの途中で色の誤りを見つけた場合は、画面上の座標から元の絵をたどります。手描きのセルでは <code>"compose": "auto"</code> を指定します。relief、fabric、drape、別マップを使うアクターは対象外です。</p>
+<p>次は同梱の例を使う手順です。ソースのフォルダで仮想環境を有効にして実行します。座標 <code>114 28</code> はこの例の部屋が前提です。</p>
+<div class="ve-code-block"><pre><code>python examples/first_room.py --composed -o build/first-room-composed
+room=build/first-room-composed
+
+pixel why $room/room.json 114 28 --ms 5600 --no-light
+pixel fix pose $room/maple-source --clusters $room/maple-motion.json --pose 0 -o build/pose.png
+# build/pose.png を実寸のまま編集する
+pixel fix propose $room/maple-source --clusters $room/maple-motion.json --pose 0 --edited build/pose.png -o build/proposal
+pixel fix accept build/proposal --into $room/maple.fixes.json --note "maple cleanup"</code></pre></div>
+<p><code>propose</code> は、影響を受けるポーズを <code>affected.png</code> に出力します。確認してから <code>accept</code> します。ステージへ反映するには、<code>room.json</code> の maple アクターに <code>"fixes": "maple.fixes.json"</code> を追加し、新しい出力先へ <code>pixel stage</code> でビルドし直します。</p>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>scope</th><th>修正が及ぶ範囲</th></tr></thead>
+<tbody>
+<tr><td><code>ink</code></td><td>そのレイヤーの元の画素を表示するすべての箇所</td></tr>
+<tr><td><code>overlap</code></td><td>2 つのレイヤーが特定の相対位置で重なる場合</td></tr>
+<tr><td><code>arrangement</code></td><td>レイヤーのオフセットの組み合わせが一致する場合</td></tr>
+<tr><td><code>pose</code></td><td>特定の風の段階と位相だけ</td></tr>
+</tbody>
+</table></div>
+<p>台帳の修正は <code>pixel fix revert</code> で取り消せます。元の絵を描き直して修正位置が疑わしくなると、通常のビルドは停止します。判定は周囲の色の比較なので、同じ色が広がる領域では誤った位置が通ることがあります。</p>
+    </section>
+
+    <section aria-labelledby="game">
+      <h2 id="game" class="sec-head">7 — ゲームへの組み込み</h2>
+<p>次の例は、同梱の例の部屋（160×96、アクター名 <code>courier</code>）を使います。ソースのフォルダで実行します。<code>sync-stage</code> は、既存の Godot 4.8 プロジェクトへアドオンとステージを同期します。先に <code>--dry-run</code> で書き込み先を確認します。管理対象がローカルで編集されていた場合は、更新を停止します。</p>
+<div class="ve-code-block"><pre><code>python examples/first_room.py -o build/first-room
+
+pixel godot sync-stage wharf build/first-room/room.json --project ../MyGame --dry-run
+pixel godot sync-stage wharf build/first-room/room.json --project ../MyGame
+pixel doctor --project ../MyGame</code></pre></div>
+<p>ステージは親ノードの下にインスタンス化し、ゲームのロジックは親側に置きます。当たり判定やダメージ処理はゲーム側の責任です。</p>
+<div class="ve-code-block"><pre><code>@onready var stage = $Stage
+
+func _ready() -&gt; void:
+    stage.interactive = false
+    stage.set_hour(18.5)
+    stage.set_weather({"rain": 0.7, "wet": 1.0, "wind": 0.3}, 2.0)
+    stage.place_actor("courier", Vector2i(80, 69))</code></pre></div>
+<p>Compatibility レンダラー、プランと同じ解像度のビューポート、整数倍の表示を使います。既にカメラがある場合は専用の SubViewport に置きます。</p>
+<h3>状態の保存と巻き戻し</h3>
+<p><code>save_state()</code> と <code>load_state()</code> で、足跡、押しのけた水、漂う物体を含む状態を保存・復元します。<code>journal</code> を有効にすると、<code>seek_live(ms)</code> で過去の時点へ戻れます。記録は既定で無効で、ステージ外のゲーム状態は含みません。単体プロジェクトでこの API を使うには、プランに <code>"state": true</code> を指定します。</p>
+<div class="ve-callout"><strong>単一 HTML 出力:</strong> <code>pixel stage build/lights.json -o build/lights.html</code> は、Godot の Web エクスポートテンプレートを必要とし、WebGL 2 が有効なデスクトップ版 Chrome でオフラインで開けます。独自のゲームスクリプトは含まれません。</div>
+    </section>
+
+    <section aria-labelledby="install">
+      <h2 id="install" class="sec-head">8 — 導入</h2>
+<p>エージェントに任せずに導入する場合は、ソースのフォルダからインストーラーを実行します。先に <code>--dry-run</code> で書き込み先を確認します。</p>
+<div class="ve-code-block"><pre><code># Claude Code: .claude/skills/pixel
+python tools/install_skill.py --project ../MyGame --agent claude --dry-run
+python tools/install_skill.py --project ../MyGame --agent claude
+
+# Codex（既定）: .agents/skills/pixel
+python tools/install_skill.py --project ../MyGame --dry-run
+python tools/install_skill.py --project ../MyGame</code></pre></div>
+<p>インストーラーは、既存の同名スキルがあると上書きせずに終了します。シェル設定の変更、サインイン、依存のダウンロードは行いません。Pillow 10 以上は別途入れてください。</p>
+<h3>配布 ZIP</h3>
+<div class="ve-table-wrap"><table>
+<thead><tr><th>ファイル</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>wet-pixels-source.zip</code></td><td>ソース一式。上の手順で導入する</td></tr>
+<tr><td><code>wet-pixels.zip</code></td><td>プログラム単体。<code>python pixel.py</code> で実行する</td></tr>
+<tr><td><code>pixel.zip</code></td><td>エージェントスキル。skills フォルダに展開する</td></tr>
+<tr><td><code>wet-pixels-godot.zip</code></td><td>Godot アドオン。<code>addons/wet_pixels</code> が空いている場合に展開する</td></tr>
+</tbody>
+</table></div>
+<p>リリースには <code>SHA256SUMS</code> があります。同じ場所から取得したハッシュとの一致は、配布元の正しさまでは保証しません。</p>
+<h3>Godot の確認</h3>
+<div class="ve-code-block"><pre><code>pixel doctor --require-godot
+pixel doctor --require-web</code></pre></div>
+<p>実行ファイルが標準の場所に無い場合は、<code>WET_PIXELS_GODOT</code> か <code>--bin</code> で指定します。通常の <code>doctor</code> は、Godot が無くても成功します。</p>
+    </section>
+
+    <section aria-labelledby="links">
+      <h2 id="links" class="sec-head">9 — 参考資料</h2>
+<ul>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels">DeadInternetStudios/wet-pixels</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/blob/main/skills/pixel/SKILL.md">skills/pixel/SKILL.md</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/blob/main/docs/install.md">docs/install.md</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/blob/main/docs/program.md">docs/program.md（コマンドと例）</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/blob/main/docs/game.md">docs/game.md（最初の部屋）</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/blob/main/docs/alpha.md">docs/alpha.md（制限と実験的機能）</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/blob/main/SECURITY.md">SECURITY.md</a></li>
+<li><a href="https://github.com/DeadInternetStudios/wet-pixels/releases/tag/v0.2.0-alpha.1">リリース v0.2.0-alpha.1</a></li>
+</ul>
+<p class="source-note">内容は main（コミット 43d4108、タグ v0.2.0-alpha.1、2026-12-30）のソースと文書に基づきます。Wet Pixels は実行していません。動作、描画品質、性能は未検証です。</p>
+    </section>
+  </main>
+</div>
+<script>
+(function() {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var links = toc.querySelectorAll('a[href^="#"]');
+  var sections = [];
+  links.forEach(function(a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) sections.push({ link: a, head: el });
+  });
+  function updateActive() {
+    var top = window.scrollY + 24;
+    var current = sections[0] || null;
+    sections.forEach(function(s) {
+      var rect = s.head.getBoundingClientRect();
+      var docTop = rect.top + window.scrollY;
+      if (docTop <= top) current = s;
+    });
+    sections.forEach(function(s) {
+      s.link.classList.toggle('active', s === current);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>
