@@ -244,13 +244,14 @@
 <a href="#tools">ツールとの接続</a>
 <a href="#localstack">LocalStack との互換</a>
 <a href="#code">コード構成</a>
+<a href="#changes">最近の変更</a>
 <a href="#cautions">注意点</a>
 <a href="#sources">出典</a>
 </nav>
 <main class="main" id="main">
 <p><a href="../index.html">← 資料一覧</a></p>
 <h1>MiniStack</h1>
-<p class="subtitle">ministackorg/ministack · PyPI <code>ministack</code> 1.6.1 · Python 3.10 以上（イメージは 3.13） · Docker Hub <code>ministackorg/ministack</code> · MIT</p>
+<p class="subtitle">ministackorg/ministack · PyPI <code>ministack</code> 1.6.6 · Python 3.10 以上（イメージは 3.13） · Docker Hub <code>ministackorg/ministack</code> · MIT</p>
 
 <section id="overview" aria-labelledby="overview-title">
 <h2 class="sec-head" id="overview-title">01 — AWS の API を localhost:4566 で受け、SDK や Terraform をそのまま向けられるエミュレータ</h2>
@@ -261,12 +262,13 @@
 <p>多くのサービスはメモリ上の状態だけで API を返します。RDS・ElastiCache・ECS・EKS などは、Docker ソケットを渡すと本物の Postgres・Redis・コンテナ・k3s を起動し、実際に接続できるエンドポイントを返します。</p>
 </div>
 <div class="kpi-row">
-<div class="ve-kpi-card"><div class="ve-kpi-card__value">4566</div><div class="ve-kpi-card__label">全サービス共通の待ち受けポート（<code>GATEWAY_PORT</code> で変更）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">4566</div><div class="ve-kpi-card__label">AWS API の共通の待ち受けポート（<code>GATEWAY_PORT</code> で変更）</div></div>
 <div class="ve-kpi-card"><div class="ve-kpi-card__value">97</div><div class="ve-kpi-card__label"><code>SERVICE_REGISTRY</code> のサービス名（実装モジュールは 94）</div></div>
 <div class="ve-kpi-card"><div class="ve-kpi-card__value">116</div><div class="ve-kpi-card__label"><code>tests/</code> 直下のテストファイル（<code>test_*.py</code>）</div></div>
-<div class="ve-kpi-card"><div class="ve-kpi-card__value">1.6.1</div><div class="ve-kpi-card__label">確認時点のバージョン（2026-12-10 リリース）</div></div>
+<div class="ve-kpi-card"><div class="ve-kpi-card__value">1.6.6</div><div class="ve-kpi-card__label">確認時点のバージョン（2026-12-30 リリース）</div></div>
 </div>
 <p>README の見出しは「60+ AWS services」です。上の 97 はコードのレジストリに登録されたサービス名の数で、<code>cognito-idp</code> と <code>cognito-identity</code> のように 1 つのモジュールを共有する名前や、<code>appconfigdata</code> のようなデータプレーン用の名前も別に数えています。公式サイトは <a href="https://ministack.org">ministack.org</a> です。</p>
+<div class="ve-callout warn"><strong>AWS 公式のローカルエミュレータもあります：</strong>AWS は <a href="https://github.com/aws/aws-emulator">aws/aws-emulator</a>（CC0-1.0、<code>vendor/</code> は Apache-2.0）を公開しており、ministack.org も冒頭で案内しています。MiniStack とは別のプロジェクトです。<a href="https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-docker.html">AWS の Docker 手順</a>では、配布イメージはなく Dockerfile から自分でビルドし、ポートは 9297 です。テレメトリは既定で有効で、<code>--telemetry off</code> などで止めます。本ページでは両者の機能を比較していません。これから導入するなら、両方を候補にして使うサービスの対応状況を確かめます。</div>
 </section>
 
 <section id="start" aria-labelledby="start-title">
@@ -302,7 +304,7 @@ curl http://localhost:4566/_ministack/health</code></pre></div>
 
 <section id="routing" aria-labelledby="routing-title">
 <h2 class="sec-head" id="routing-title">03 — リクエストの流れ：1 つの入口でサービスを判定し、必要になったモジュールだけ読み込む</h2>
-<p>すべての HTTP・WebSocket リクエストは <code>ministack/app.py</code> の ASGI アプリに入ります。<code>/_ministack/*</code> などの内部エンドポイントを先に処理し、残りは <code>core/router.py</code> の <code>detect_service</code> がどの AWS サービス宛てかを決めます。</p>
+<p>4566 番の HTTP・WebSocket リクエストは <code>ministack/app.py</code> の ASGI アプリに入ります（ALB の相互 TLS の <code>verify</code> リスナーや IoT の mTLS MQTT などは別のポートで受けます）。<code>/_ministack/*</code> などの内部エンドポイントを先に処理し、残りは <code>core/router.py</code> の <code>detect_service</code> がどの AWS サービス宛てかを決めます。</p>
 <figure class="graph-example">
 <svg viewBox="0 0 960 470" role="img" aria-labelledby="route-svg-title">
 <title id="route-svg-title">MiniStack のリクエストの流れ。左に AWS CLI、boto3、Terraform、CDK などのクライアント。すべてポート 4566 の ASGI ゲートウェイに送る。ゲートウェイは内部 API（/_ministack）を先に処理し、それ以外をルーターに渡す。ルーターは X-Amz-Target ヘッダー、Authorization のクレデンシャルスコープ、Action クエリ、URL パス、Host ヘッダーの順に調べ、どれにも当たらなければ S3 とみなす。決まったサービスのハンドラーは初回に遅延 import される。AUTH=true のときは IAM 評価を通る。ハンドラーはアカウントとリージョンで区切られたメモリ上の状態を読み書きし、RDS や ECS などは Docker 経由で Postgres、Redis、任意のコンテナ、k3s を起動する。</title>
@@ -391,7 +393,7 @@ AWS_ACCESS_KEY_ID=222222222222 AWS_SECRET_ACCESS_KEY=test \
   aws --endpoint-url=http://localhost:4566 sts get-caller-identity
 <span class="c"># → "Account": "222222222222"</span></code></pre></div>
 <ul>
-<li>リージョン単位の分離は 1.4.0 から順にサービスへ入り、1.5.3 で S3 と Aurora DSQL 以外のリージョンサービスがすべて分離済みになりました。</li>
+<li>リージョン単位の分離は 1.4.0 から順にサービスへ入り、1.5.3 で S3 と Aurora DSQL 以外のリージョンサービスが分離済みになりました。Aurora DSQL も 1.5.38 で分離されています。</li>
 <li>IAM・STS・CloudFront・Route 53・Organizations は AWS でもグローバルなサービスなので、アカウント単位の共有が正しい挙動です。</li>
 <li>SNS から SQS への配信や EventBridge のターゲットなど、他リソースへの参照は ARN が示すアカウントとリージョンで解決します。AWS が拒否するリージョンをまたぐ呼び出しは、AWS と同じエラーを返します。</li>
 </ul>
@@ -404,15 +406,15 @@ AWS_ACCESS_KEY_ID=222222222222 AWS_SECRET_ACCESS_KEY=test \
 <table>
 <thead><tr><th>サービス</th><th>実際に動くもの</th><th>有効にする条件・関連する設定</th></tr></thead>
 <tbody>
-<tr><td>RDS</td><td><code>CreateDBInstance</code> で Postgres・MySQL・MariaDB のコンテナを起動し、<code>Endpoint</code> に接続できるホストとポートを返す。Aurora のクラスタはメンバーで 1 つのコンテナを共有する</td><td>Docker。<code>RDS_BASE_PORT</code>（既定 15432）、<code>RDS_PERSIST</code></td></tr>
+<tr><td>RDS</td><td><code>CreateDBInstance</code> で Postgres・MySQL・MariaDB のコンテナを起動し、<code>Endpoint</code> に接続できるホストとポートを返す。Aurora のクラスタはメンバーで 1 つのコンテナを共有する。1.6.6 からは CloudFormation の <code>AWS::RDS::DBInstance</code> でも DB が起動する</td><td>Docker。<code>RDS_BASE_PORT</code>（既定 15432）、<code>RDS_PERSIST</code></td></tr>
 <tr><td>ElastiCache</td><td>Redis・Valkey・Memcached のコンテナ。クラスタモードの Redis Cluster も組める</td><td>Docker。<code>ELASTICACHE_CLUSTER_MODE_REAL=1</code>（クラスタモード）</td></tr>
 <tr><td>Athena</td><td>DuckDB で SQL を実行し、S3 上の Parquet・CSV・JSON を読む。DuckDB がなければ正規表現ベースのモック結果</td><td>full イメージか <code>pip install ministack[full]</code>。<code>ATHENA_ENGINE</code></td></tr>
-<tr><td>ECS</td><td>タスク定義のイメージを Docker コンテナとして起動する。タスクの停止でコンテナも消える</td><td>Docker</td></tr>
+<tr><td>ECS</td><td>タスク定義のイメージを Docker コンテナとして起動する。タスクの停止でコンテナも消える。1.6.2 からは <code>taskRoleArn</code> のロールの一時認証情報をタスクに渡す</td><td>Docker</td></tr>
 <tr><td>Lambda</td><td>既定はローカルのサブプロセス（Python・Node.js・<code>provided.*</code>）で、ウォームスタートを保つ。AWS 公開の Lambda ランタイムイメージでも実行できる</td><td><code>LAMBDA_EXECUTOR=docker</code>、AWS に近づける <code>LAMBDA_STRICT=1</code>。<code>PackageType: Image</code> は常に Docker</td></tr>
 <tr><td>EKS</td><td><code>CreateCluster</code> で k3s を起動し、<code>kubectl</code> や Helm がそのまま使える</td><td>Docker</td></tr>
 <tr><td>EC2</td><td>既定はメタデータのみ。コンテナイメージを指す AMI を登録すると、その AMI からの起動で実際のコンテナが立つ</td><td><code>ec2 register-image --image-location &lt;イメージ&gt;</code></td></tr>
-<tr><td>OpenSearch</td><td>ドメインごとに OpenSearch（と任意で Dashboards）のコンテナ</td><td><code>OPENSEARCH_DATAPLANE=1</code>。既定はスタブのエンドポイント</td></tr>
-<tr><td>Aurora DSQL</td><td>クラスタごとに Postgres コンテナと、SQL のサブセットを強制するワイヤプロトコルのプロキシ</td><td><code>DSQL_STRICT=1</code>。既定はコントロールプレーンのみ</td></tr>
+<tr><td>OpenSearch</td><td>ドメインごとに OpenSearch（と任意で Dashboards）のコンテナ。1.6.6 の <code>UpgradeDomain</code> はデータを残したままバージョンを上げる</td><td><code>OPENSEARCH_DATAPLANE=1</code>。既定はスタブのエンドポイント</td></tr>
+<tr><td>Aurora DSQL</td><td>クラスタごとに Postgres コンテナと、SQL のサブセットを強制するワイヤプロトコルのプロキシ。1.6.5 から PL/pgSQL、トリガー、<code>SAVEPOINT</code> が使える</td><td><code>DSQL_STRICT=1</code>。既定はコントロールプレーンのみ</td></tr>
 <tr><td>Bedrock</td><td>既定はモデルファミリーごとの形式に合わせた決定的なモック応答。プロキシ先を指定すると、OpenAI 互換の <code>/chat/completions</code>（Ollama・llama.cpp・vLLM）に転送して実際の生成結果を Bedrock の形式で返す</td><td><code>MINISTACK_BEDROCK_PROXY_URL</code>。接続エラー時はモックに戻る</td></tr>
 <tr><td>SES</td><td>送信メールをメモリに保存する。SMTP サーバーを指定すると実際に配信する</td><td><code>SMTP_HOST</code>（例：MailHog）</td></tr>
 <tr><td>MSK</td><td>コントロールプレーンのみ。自分で立てた Kafka・Redpanda をブートストラップとして返せる</td><td><code>MINISTACK_MSK_BOOTSTRAP</code></td></tr>
@@ -444,6 +446,8 @@ conn = psycopg2.connect(host=ep["Address"], port=ep["Port"],   <span class="c">#
 <li>リクエストを IAM のアクション名に対応づけるため、botocore のサービスモデルを実行時に読みます。botocore が実行時の依存になっているのはこのためで、<code>pyproject.toml</code> のコメントは「対応づけられないと AUTH=true でも分類できない操作を許してしまう」と理由を書いています。</li>
 <li>ルートのキーとシークレットの既定は <code>test</code>／<code>test</code> です。変える場合は MiniStack サーバー側の <code>AWS_ACCESS_KEY_ID</code>・<code>AWS_SECRET_ACCESS_KEY</code> と揃えます。</li>
 <li>S3 の条件キー（<code>s3:if-none-match</code> など）や SES の <code>ses:FromAddress</code> など、サービス固有の条件キーも順次対応しています（1.6.1 の CHANGELOG）。</li>
+<li>1.6.2 で、REST 形式のサービスは <code>Action</code> パラメータや <code>X-Amz-Target</code> ヘッダーを権限判定に使わなくなりました。以前は <code>PutObject</code> が <code>s3:ListAllMyBuckets</code> として通る場合がありました。</li>
+<li>1.6.5 で、S3 のマルチパートや <code>CopyObject</code> も不正な署名を拒否するようになりました。1.6.6 では <code>${...}</code> のポリシー変数と <code>aws:UserAgent</code>・<code>aws:ViaAWSService</code> が評価されます。</li>
 <li>テストでは、権限に関するテストに <code>@pytest.mark.auth_contract</code> を付け、CI が <code>AUTH=false</code> と <code>AUTH=true</code> の両方のサーバーで実行します。</li>
 </ul>
 </section>
@@ -543,7 +547,7 @@ s3.put_object(Bucket="my-bucket", Key="hello.txt", Body=b"Hello, MiniStack!")</c
 <tr><td><code>ministack/core/responses.py</code></td><td>共通の応答ヘルパー、リクエストごとのアカウント・リージョン（<code>contextvars</code>）、スコープ付き辞書</td></tr>
 <tr><td><code>ministack/core/iam_evaluator.py</code>・<code>iam_actions.py</code>・<code>sigv4.py</code></td><td>IAM ポリシー評価、リクエストから IAM アクションへの対応づけ、SigV4／SigV4a の署名計算</td></tr>
 <tr><td><code>ministack/core/lambda_runtime.py</code>・<code>container_reaper.py</code></td><td>Lambda のワーカー管理、使われなくなったコンテナの回収</td></tr>
-<tr><td><code>ministack/core/pgproxy.py</code></td><td>Postgres のワイヤプロトコルのプロキシ（Aurora DSQL などで使う）</td></tr>
+<tr><td><code>ministack/core/tls.py</code>・<code>x509_utils.py</code></td><td>TLS 証明書の生成と X.509 の処理</td></tr>
 <tr><td><code>ministack/core/persistence.py</code></td><td><code>PERSIST_STATE</code> の保存と読み込み、形式バージョンの管理</td></tr>
 <tr><td><code>ministack/services/</code></td><td>各サービスの実装。CloudFormation だけはパッケージ（ディレクトリ）</td></tr>
 <tr><td><code>tests/</code></td><td>サービスごとの pytest。多くは <code>localhost:4566</code> で起動中のサーバーに boto3 で当てる</td></tr>
@@ -554,28 +558,47 @@ s3.put_object(Bucket="my-bucket", Key="hello.txt", Body=b"Hello, MiniStack!")</c
 <div class="ve-callout"><strong>コントリビューションの方針：</strong><code>AGENTS.md</code> と <code>CONTRIBUTING.md</code> は、振る舞いの変更を実際の AWS アカウントで取得した応答で裏付けることを求めています。ドキュメント、botocore のモデル、LocalStack の記録、推測にもとづく PR は、AWS と違っていれば閉じられます。AWS で確認できない場合は PR ではなく issue を開く、新規アカウントは PR を開けない、1 人あたり開いている PR は 5 件まで、という決まりもあります。</div>
 </section>
 
+<section id="changes" aria-labelledby="changes-title">
+<h2 class="sec-head" id="changes-title">11 — 1.6.2〜1.6.6 の主な変更（2026-12-15〜12-30）</h2>
+<div class="ve-table-wrap">
+<table>
+<thead><tr><th>バージョン</th><th>追加</th><th>修正・挙動の変化</th></tr></thead>
+<tbody>
+<tr><td>1.6.6（12-30）</td><td>Cognito のパスキー、クライアント ID メタデータドキュメント、<code>USER_AUTH</code>。CloudFront のエッジキャッシュ。OpenSearch のエンジンバージョン更新。S3 インベントリ設定（保存のみで、レポートは出力しない）</td><td>ALB が WebSocket を中継し、gRPC のヘルスチェックを実行。CloudFormation の RDS インスタンスが実際の DB を起動。API Gateway の <code>HTTP_PROXY</code> がバックエンドのヘッダーを返す。ECR のレイヤーは <code>ecr.json</code> ではなく別ファイルに保存</td></tr>
+<tr><td>1.6.5（12-28）</td><td>Aurora DSQL の PL/pgSQL・トリガー・セーブポイント。CloudFormation のリソース型（AgentCore Runtime、Budgets、WAFv2 IPSet、セキュリティグループのルール）</td><td>API Gateway の HTTP 統合が 30 秒固定ではなく設定値で打ち切る。CloudWatch Logs の JSON フィルタパターンが実際に絞り込む。ALB の <code>DescribeTargetHealth</code> が実際のヘルスチェック結果を返す</td></tr>
+<tr><td>1.6.4（12-22）</td><td>—</td><td>EventBridge Scheduler の <code>rate()</code> は作成直後に実行。再起動後に完了済みの単発スケジュールが再実行されない</td></tr>
+<tr><td>1.6.3（12-17）</td><td>ALB の相互 TLS、EventBridge Pipes のイベントバス向けターゲットとフィルタ、KMS の ML-DSA 鍵</td><td>AppSync の JS リゾルバーと Athena（DuckDB）の隔離に関するセキュリティ修正</td></tr>
+<tr><td>1.6.2（12-15）</td><td>Cognito の認証要素の取得、Auto Scaling の <code>SetInstanceProtection</code></td><td>ECS のタスクロール認証情報を STS セッションに変更。<code>AUTH=true</code> の権限判定を厳格化</td></tr>
+</tbody>
+</table>
+</div>
+<p>一覧は CHANGELOG の抜粋です。全項目は <a href="https://github.com/ministackorg/ministack/blob/main/CHANGELOG.md">CHANGELOG.md</a> にあります。</p>
+</section>
+
 <section id="cautions" aria-labelledby="cautions-title">
-<h2 class="sec-head" id="cautions-title">11 — 注意点</h2>
+<h2 class="sec-head" id="cautions-title">12 — 注意点</h2>
 <ul>
+<li><strong>1.6.3 以降を使う：</strong>それより前の版では、AppSync の JS リゾルバーのコードが Node ワーカーの <code>process</code> に到達でき、Athena のクエリが MiniStack プロセスから見える任意のファイルを読み書きできました。</li>
 <li><strong>既定では認可がない：</strong><code>AUTH=false</code> では IAM ポリシーが何も制限しません。権限の誤りを検出したいテストは <code>AUTH=true</code> で動かす必要があります。</li>
-<li><strong>S3 と Aurora DSQL はリージョンで分かれない：</strong>同じアカウント内ではリージョンをまたいで状態を共有します。2 リージョンを使うテストではリソース名を変えます。</li>
+<li><strong>S3 はリージョンで分かれない：</strong>同じアカウント内ではリージョンをまたいで状態を共有します。2 リージョンを使うテストではリソース名を変えます。README は Aurora DSQL も挙げていますが、コードと 1.5.38 の CHANGELOG ではリージョンごとに分かれています。</li>
 <li><strong>Docker ソケットを渡す意味：</strong>実物を動かすサービスはホストの Docker デーモンを操作します。ソケットが root 所有なら <code>privileged: true</code> が要る場合があり、MiniStack にホストのコンテナを操作する権限を与えることになります。</li>
 <li><strong>Docker なしでは応答だけ：</strong>標準イメージを Docker ソケットなしで動かすと、RDS などはメタデータだけを返します。RDS は <code>RDS_HOST</code> を設定すると、自分で用意した DB をエンドポイントとして返せます。</li>
 <li><strong>CloudFormation は部分対応：</strong>README の比較表でも「partial」です。使うリソース型が対応しているかを README の CloudFormation の節で確認します。</li>
 <li><strong>モックの値に依存しない：</strong>Bedrock のモックのトークン数は文字数 ÷ 4 の近似です。Athena を DuckDB なしで動かすと簡単な SELECT しか結果が出ません。</li>
-<li><strong>README 内の数値の食い違い：</strong>イメージサイズは「~270MB」と「~110 MB（full は ~360 MB）」の 2 通り、テスト数は「5,700+」と「1400+ passed」が書かれています。<code>tests/</code> にある <code>def test_</code> の数を数えると約 9,800 でした。数値は手元で確かめてから使うのが安全です。</li>
-<li><strong>変更の速さ：</strong>1.6.0（2026-12-08）と 1.6.1（2026-12-10）の間にも多数の挙動修正が入っています。CI で使うならイメージのタグを固定します。</li>
+<li><strong>README 内の数値の食い違い：</strong>イメージサイズは「~270MB」と「~110 MB（full は ~360 MB）」の 2 通り、テスト数は「5,700+」と「1400+ passed」が書かれています。<code>tests/</code> にある <code>def test_</code> の数を数えると約 11,000 でした。数値は手元で確かめてから使うのが安全です。</li>
+<li><strong>変更の速さ：</strong>1.6.1（2026-12-10）から 1.6.6（2026-12-30）までの 20 日間で 5 回リリースされ、多数の挙動が変わりました。CI で使うならイメージのタグを固定し、更新時は CHANGELOG を確認します。<code>AUTH=true</code> のテストは、以前は通った操作が拒否される場合があります。</li>
 </ul>
 </section>
 
 <section id="sources" aria-labelledby="sources-title">
-<h2 class="sec-head" id="sources-title">12 — 公式資料と確認したソース</h2>
+<h2 class="sec-head" id="sources-title">13 — 公式資料と確認したソース</h2>
 <ul>
-<li><a href="https://github.com/ministackorg/ministack">ministackorg/ministack</a> — README.md、AGENTS.md、CONTRIBUTING.md、CHANGELOG.md（1.6.0・1.6.1）、pyproject.toml、docker-compose.yml、Dockerfile、Dockerfile.full、<code>bin/awslocal</code></li>
+<li><a href="https://github.com/ministackorg/ministack">ministackorg/ministack</a> — README.md、AGENTS.md、CONTRIBUTING.md、CHANGELOG.md（1.6.0〜1.6.6）、pyproject.toml、docker-compose.yml、Dockerfile、Dockerfile.full、<code>bin/awslocal</code></li>
 <li>ソース：<code>ministack/app.py</code>（<code>SERVICE_REGISTRY</code>、ASGI エントリ、内部 API）、<code>ministack/core/router.py</code>（<code>detect_service</code>）、<code>core/responses.py</code>（<code>AccountRegionScopedDict</code>）、<code>core/iam_evaluator.py</code>、<code>core/persistence.py</code></li>
 <li><a href="https://ministack.org">ministack.org</a>、<a href="https://hub.docker.com/r/ministackorg/ministack">Docker Hub の ministackorg/ministack</a>、<a href="https://pypi.org/project/ministack/">PyPI の ministack</a></li>
+<li>AWS Emulator：<a href="https://github.com/aws/aws-emulator">aws/aws-emulator</a> の README と LICENSE、<a href="https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-docker.html">AWS の Docker 手順</a></li>
 </ul>
-<p class="source-note">確認日: 2026-12-12 · ソース: <a href="https://github.com/ministackorg/ministack/tree/b7f7a26e">b7f7a26e</a>（2026-12-10）、pyproject.toml のバージョン 1.6.1。原文は英語で、本ページの引用・要約は日本語訳です。サーバーの起動やテストの実行はしておらず、ソースとドキュメントの記述にもとづきます。</p>
+<p class="source-note">確認日: 2027-01-01 · ソース: <a href="https://github.com/ministackorg/ministack/tree/117d26bd">117d26bd</a>（2026-12-30）、pyproject.toml のバージョン 1.6.6。原文は英語で、本ページの引用・要約は日本語訳です。サーバーの起動やテストの実行はしておらず、ソースとドキュメントの記述にもとづきます。</p>
 </section>
 </main>
 </div>
